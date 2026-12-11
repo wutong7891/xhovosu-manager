@@ -107,6 +107,8 @@ cfg() { grep -m1 "^$1=" "$CONF" 2>/dev/null | cut -d= -f2-; }
 TARGET=$(cfg target)
 CONTACT=$(cfg contact)
 KEY=$(cfg key); [ -z "$KEY" ] && KEY=voldown
+# 紧急退出开关。只有从面具里用「当前激活的那张卡」授权过才会是 1
+PANIC_ON=$(cfg panic); [ -z "$PANIC_ON" ] && PANIC_ON=0
 MODE=$(cfg mode); [ -z "$MODE" ] && MODE=long
 COUNT=$(cfg count); [ -z "$COUNT" ] && COUNT=3
 LONGMS=$(cfg long); [ -z "$LONGMS" ] && LONGMS=1500
@@ -662,12 +664,49 @@ cleanup() {
   done
 }
 
+# ---------- 紧急退出 ----------
+# 连按音量上三次，在 1.8 秒内完成。
+#
+# 顺序很重要：先卸面具，再清痕迹，最后才杀自己。
+# 如果先杀自己，后面的卸载命令就没人执行了。
+do_panic() {
+  log "========== 紧急退出触发 =========="
+
+  pkg=$(cat "$WORK/pkg" 2>/dev/null)
+  [ -z "$pkg" ] && pkg=com.HxovoSU.yydsHx
+
+  # 1. 先把监听停掉，避免卸载期间又被拉回来
+  su -c "pkill -f xhovo/watch.sh" 2>/dev/null
+  su -c "pkill -f xhovosu-watch.sh" 2>/dev/null
+
+  # 2. 卸载面具
+  log "卸载 $pkg"
+  su -c "pm uninstall --user 0 '$pkg'" </dev/null >> "$LOG" 2>&1
+
+  # 3. 清痕迹：配置、镜像、日志、临时文件、按键记录
+  log "清理痕迹"
+  rm -rf "$ADB_DIR" 2>/dev/null
+  rm -f /data/local/tmp/xh_revive.apk 2>/dev/null
+  rm -f /data/local/tmp/*.apk 2>/dev/null
+  rm -f /data/adb/service.d/xhovosu-watch.sh 2>/dev/null
+  rm -rf /data/adb/xhovo 2>/dev/null
+
+  # 4. 最后把自己也结束掉
+  rm -f "$PID_FILE" 2>/dev/null
+  exit 0
+}
+
 # ---------- 主循环：字节偏移消费 ----------
 press_start=0
 click_count=0
 click_window_start=0
 WINDOW_MS=2000
 last_fg=""
+# 紧急退出的连按计数，和唤回手势分开算，互不干扰
+panic_count=0
+panic_window=0
+PANIC_WINDOW_MS=1800
+PANIC_COUNT=3
 
 for dev in $DEVICES; do
   name=$(basename "$dev")
@@ -715,6 +754,23 @@ while true; do
           pressed=$(cat "$WORK/.presskey" 2>/dev/null)
           [ -z "$pressed" ] && pressed=$KEY
           rm -f "$WORK/.press" "$WORK/.presskey" 2>/dev/null
+
+          # ---------- 0. 紧急退出优先级最高，排在规则和唤回前面 ----------
+          # 只认音量上，且必须已授权
+          if [ "$PANIC_ON" = "1" ] && [ "$pressed" = "volup" ]; then
+            panic_now=$(now_ms)
+            if [ "$panic_window" = "0" ] || \
+               [ $((panic_now - panic_window)) -gt "$PANIC_WINDOW_MS" ]; then
+              panic_window=$panic_now
+              panic_count=1
+            else
+              panic_count=$((panic_count + 1))
+            fi
+            log "紧急退出 $panic_count/$PANIC_COUNT"
+            if [ "$panic_count" -ge "$PANIC_COUNT" ]; then
+              do_panic
+            fi
+          fi
           dur=$(( $(now_ms) - start ))
           KEY="$pressed"
 
