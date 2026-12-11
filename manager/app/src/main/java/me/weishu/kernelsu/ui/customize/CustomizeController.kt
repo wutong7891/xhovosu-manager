@@ -166,10 +166,9 @@ object CustomizeController {
      * 只在已配置目标且有安装包镜像时才启动，避免空跑。
      */
     fun sync(context: Context): Result<String> = runCatching {
-        val config = readConfig()
-        if (config.target.isBlank()) {
-            return@runCatching "未配置目标应用，跳过"
-        }
+        // 不再要求 target 非空。
+        // 手势唤回不需要目标应用，拿它当门槛会让「没填目标应用」的设备
+        // 重启后永远起不来监听。只有安装包镜像缺失才算真的没法启动。
         if (mirrorSize() <= 0) {
             return@runCatching "安装包镜像不存在，跳过"
         }
