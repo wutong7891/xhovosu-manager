@@ -1,5 +1,13 @@
 package me.weishu.kernelsu.ui.theme
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,13 +15,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -32,20 +39,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 
 /**
  * XhovoSU 统一外观组件。
@@ -77,9 +79,9 @@ private fun isDarkScheme(): Boolean {
 @Composable
 fun XhovoCard(
     modifier: Modifier = Modifier,
-    contentPadding: androidx.compose.foundation.layout.PaddingValues =
-        androidx.compose.foundation.layout.PaddingValues(18.dp),
-    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(24.dp),
+    contentPadding: PaddingValues =
+        PaddingValues(18.dp),
+    shape: Shape = RoundedCornerShape(24.dp),
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -408,7 +410,7 @@ fun XhovoPulseBar(
         drawRoundRect(
             color = color.copy(alpha = 0.18f),
             size = Size(size.width, h),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2f),
+            cornerRadius = CornerRadius(h / 2f),
         )
         val bandW = size.width * 0.45f
         val x = (size.width + bandW) * flow - bandW
@@ -420,7 +422,7 @@ fun XhovoPulseBar(
             ),
             topLeft = Offset(x, 0f),
             size = Size(bandW, h),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2f),
+            cornerRadius = CornerRadius(h / 2f),
         )
     }
 }
