@@ -8,6 +8,21 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -298,21 +313,100 @@ private fun StatusCard(
                         pressFeedbackType = PressFeedbackType.Tilt
                     ) {
                         Box {
-                            Box(
+                            // 右下角原来是 110dp 的实心勾，太抢眼。
+                            // 换成一个缓慢旋转的内核环：三圈同心，外圈两段弧反向转，
+                            // 中心一点光在呼吸，像在持续自检。
+                            val coreClock = rememberInfiniteTransition(label = "core")
+                            val ringSpin by coreClock.animateFloat(
+                                initialValue = 0f,
+                                targetValue = 360f,
+                                animationSpec = infiniteRepeatable(
+                                    animation = tween(9000, easing = LinearEasing),
+                                    repeatMode = RepeatMode.Restart,
+                                ),
+                                label = "ringSpin",
+                            )
+                            val corePulse by coreClock.animateFloat(
+                                initialValue = 0.25f,
+                                targetValue = 0.7f,
+                                animationSpec = infiniteRepeatable(
+                                    animation = tween(2200, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                                    repeatMode = RepeatMode.Reverse,
+                                ),
+                                label = "corePulse",
+                            )
+                            val coreAccent = if (isDynamicColor) {
+                                colorScheme.primary
+                            } else if (isInDarkTheme()) {
+                                Color(0xFF8FE3A8)
+                            } else {
+                                Color(0xFF1F7A45)
+                            }
+
+                            Canvas(
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .offset(27.dp, 31.dp),
-                                contentAlignment = Alignment.BottomEnd
+                                    .align(Alignment.BottomEnd)
+                                    .offset(18.dp, 22.dp)
+                                    .size(118.dp),
                             ) {
-                                Icon(
-                                    modifier = Modifier.size(110.dp),
-                                    imageVector = Icons.Rounded.CheckCircleOutline,
-                                    tint = if (isDynamicColor) {
-                                        colorScheme.primary.copy(alpha = 0.8f)
-                                    } else {
-                                        Color(0xFF36D167)
-                                    },
-                                    contentDescription = null
+                                val c = Offset(size.width / 2f, size.height / 2f)
+                                val base = size.minDimension / 2f
+
+                                // 外圈：两段弧，方向相反
+                                drawArc(
+                                    color = coreAccent.copy(alpha = 0.34f),
+                                    startAngle = ringSpin,
+                                    sweepAngle = 96f,
+                                    useCenter = false,
+                                    topLeft = Offset(c.x - base * 0.96f, c.y - base * 0.96f),
+                                    size = Size(base * 1.92f, base * 1.92f),
+                                    style = Stroke(width = 1.6.dp.toPx()),
+                                )
+                                drawArc(
+                                    color = coreAccent.copy(alpha = 0.2f),
+                                    startAngle = -ringSpin * 1.4f,
+                                    sweepAngle = 62f,
+                                    useCenter = false,
+                                    topLeft = Offset(c.x - base * 0.96f, c.y - base * 0.96f),
+                                    size = Size(base * 1.92f, base * 1.92f),
+                                    style = Stroke(width = 1.6.dp.toPx()),
+                                )
+
+                                // 中圈：虚线感的短弧
+                                drawArc(
+                                    color = coreAccent.copy(alpha = 0.16f),
+                                    startAngle = ringSpin * 0.6f,
+                                    sweepAngle = 300f,
+                                    useCenter = false,
+                                    topLeft = Offset(c.x - base * 0.66f, c.y - base * 0.66f),
+                                    size = Size(base * 1.32f, base * 1.32f),
+                                    style = Stroke(width = 1.dp.toPx()),
+                                )
+
+                                // 内圈：淡淡的实心圆底
+                                drawCircle(
+                                    color = coreAccent.copy(alpha = 0.07f),
+                                    radius = base * 0.46f,
+                                    center = c,
+                                )
+
+                                // 中心光点
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            coreAccent.copy(alpha = corePulse),
+                                            Color.Transparent,
+                                        ),
+                                        center = c,
+                                        radius = base * 0.5f,
+                                    ),
+                                    radius = base * 0.5f,
+                                    center = c,
+                                )
+                                drawCircle(
+                                    color = coreAccent.copy(alpha = 0.9f),
+                                    radius = 3.dp.toPx(),
+                                    center = c,
                                 )
                             }
                             if (workingMode != null) {
@@ -322,11 +416,91 @@ private fun StatusCard(
                                         .padding(16.dp, 10.dp),
                                     contentAlignment = Alignment.BottomStart,
                                 ) {
-                                    Text(
-                                        text = workingMode,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Medium,
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        // 模式徽章：胶囊底 + 描边 + 等宽字
+                                        val badgeColor = if (isDynamicColor) {
+                                            colorScheme.primary
+                                        } else if (isInDarkTheme()) {
+                                            Color(0xFF8FE3A8)
+                                        } else {
+                                            Color(0xFF1F7A45)
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(badgeColor.copy(alpha = 0.14f))
+                                                .border(
+                                                    width = 1.dp,
+                                                    color = badgeColor.copy(alpha = 0.45f),
+                                                    shape = RoundedCornerShape(6.dp),
+                                                )
+                                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                                        ) {
+                                            Text(
+                                                text = workingMode,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                letterSpacing = 1.4.sp,
+                                                color = badgeColor,
+                                                fontFamily = FontFamily.Monospace,
+                                            )
+                                        }
+
+                                        Spacer(Modifier.width(9.dp))
+
+                                        // 循环流动的细进度条：一条光带在轨道上反复走
+                                        val flowClock = rememberInfiniteTransition(label = "flow")
+                                        val flow by flowClock.animateFloat(
+                                            initialValue = 0f,
+                                            targetValue = 1f,
+                                            animationSpec = infiniteRepeatable(
+                                                animation = tween(1900, easing = LinearEasing),
+                                                repeatMode = RepeatMode.Restart,
+                                            ),
+                                            label = "flow",
+                                        )
+                                        Canvas(
+                                            modifier = Modifier
+                                                .width(52.dp)
+                                                .height(4.dp),
+                                        ) {
+                                            val h = size.height
+                                            // 轨道
+                                            drawRoundRect(
+                                                color = badgeColor.copy(alpha = 0.18f),
+                                                size = Size(size.width, h),
+                                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2f),
+                                            )
+                                            // 流光
+                                            val bandW = size.width * 0.42f
+                                            val x = (size.width + bandW) * flow - bandW
+                                            drawRoundRect(
+                                                brush = Brush.horizontalGradient(
+                                                    colors = listOf(
+                                                        Color.Transparent,
+                                                        badgeColor.copy(alpha = 0.85f),
+                                                        Color.Transparent,
+                                                    ),
+                                                    startX = x,
+                                                    endX = x + bandW,
+                                                ),
+                                                topLeft = Offset(x, 0f),
+                                                size = Size(bandW, h),
+                                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2f),
+                                            )
+                                        }
+
+                                        Spacer(Modifier.width(8.dp))
+
+                                        Text(
+                                            text = "防查模式运行中",
+                                            fontSize = 10.5.sp,
+                                            letterSpacing = 0.4.sp,
+                                            color = badgeColor.copy(alpha = 0.72f),
+                                        )
+                                    }
                                 }
                             }
                             Box(
