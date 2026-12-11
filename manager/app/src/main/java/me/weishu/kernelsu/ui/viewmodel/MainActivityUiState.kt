@@ -17,7 +17,7 @@ data class MainActivityUiState(
     val moduleDescriptionMaxLines: Int = 4,
     val backgroundUri: String = "",
     val backgroundIntensity: Float = 1.0f,
-    val uiOpacity: Float = 0.05f,
+    val uiOpacity: Float = 0.5f,
     val snowSpeed: Float = 1.0f,
     val uiMode: UiMode,
 )
