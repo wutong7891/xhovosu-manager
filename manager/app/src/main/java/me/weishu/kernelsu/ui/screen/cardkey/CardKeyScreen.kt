@@ -145,69 +145,73 @@ private class GatePalette(
 )
 
 private fun gatePalette(dark: Boolean) = if (dark) GatePalette(
-    bgTop = Color(0xFF14141A),
-    bgBottom = Color(0xFF06060A),
-    glowA = Color(0x2A7C8CB8),
-    glowB = Color(0x1F6D5B8A),
-    grid = Color(0x0AFFFFFF),
-    emblemBg = Color(0xFF1E1E25),
-    emblemRing = Color(0x26FFFFFF),
-    emblemHalo = Color(0x1FB9C4DA),
-    card = Color(0xEE1A1A20),
-    cardBorder = Color(0x1FFFFFFF),
-    cardHighlight = Color(0x3DFFFFFF),
-    corner = Color(0x40B9C4DA),
-    title = Color(0xFFF3F4F8),
-    subtitle = Color(0xFF9AA0AD),
-    fieldBg = Color(0xFF202027),
-    fieldBorder = Color(0x1FFFFFFF),
-    fieldBorderFocused = Color(0xFFD8DDE8),
-    cursor = Color(0xFFD8DDE8),
-    error = Color(0xFFF3B9B6),
-    accentStart = Color(0xFFEDF1F9),
-    accentEnd = Color(0xFFA6B0C7),
-    onAccent = Color(0xFF0E1016),
-    accentDisabled = Color(0xFF26262D),
-    onAccentDisabled = Color(0xFF6A6A76),
-    shimmer = Color(0x66FFFFFF),
-    scan = Color(0x22B9C4DA),
-    codeDim = Color(0xFF5E6472),
-    codeOk = Color(0xFF8FD9A8),
-    barTrack = Color(0xFF23232B),
-    barFill = Color(0xFFB9C4DA),
-    barGlow = Color(0x55B9C4DA),
+    // 黑金：底色压到接近纯黑，金属色只用在强调和描边上，
+    // 金色一旦铺满就会变成土豪金，克制才有质感。
+    bgTop = Color(0xFF0E0D0A),
+    bgBottom = Color(0xFF030302),
+    glowA = Color(0x33C9A227),
+    glowB = Color(0x269A7B1A),
+    grid = Color(0x0AD4AF37),
+    emblemBg = Color(0xFF16140E),
+    emblemRing = Color(0x3DD4AF37),
+    emblemHalo = Color(0x2ED4AF37),
+    card = Color(0xF2121009),
+    cardBorder = Color(0x33D4AF37),
+    cardHighlight = Color(0x66F0DDA0),
+    corner = Color(0x55C9A227),
+    title = Color(0xFFF7EFD4),
+    subtitle = Color(0xFFA8966A),
+    fieldBg = Color(0xFF100E08),
+    fieldBorder = Color(0x2ED4AF37),
+    fieldBorderFocused = Color(0xFFD4AF37),
+    cursor = Color(0xFFE8CE7A),
+    error = Color(0xFFE8A9A3),
+    accentStart = Color(0xFFF5E6A8),
+    accentEnd = Color(0xFFB8912E),
+    onAccent = Color(0xFF16120A),
+    accentDisabled = Color(0xFF1C1912),
+    onAccentDisabled = Color(0xFF6B5F42),
+    shimmer = Color(0x77F5E6A8),
+    scan = Color(0x1FD4AF37),
+    codeDim = Color(0xFF6E6349),
+    codeOk = Color(0xFFA8D6A0),
+    barTrack = Color(0xFF1A1710),
+    barFill = Color(0xFFD4AF37),
+    barGlow = Color(0x66D4AF37),
 ) else GatePalette(
-    bgTop = Color(0xFFFBFAFC),
-    bgBottom = Color(0xFFE7E8EF),
-    glowA = Color(0x1F8B7BA8),
-    glowB = Color(0x14A88B6B),
-    grid = Color(0x08000000),
+    // 浅色不适合纯金，改成暖香槟：米白底 + 深金文字，
+    // 亮度和对比度都够，看起来像高端邀请函而不是金光闪闪。
+    bgTop = Color(0xFFFBF7EA),
+    bgBottom = Color(0xFFEFE6CE),
+    glowA = Color(0x269C7C2A),
+    glowB = Color(0x1FB8952E),
+    grid = Color(0x0AB8912E),
     emblemBg = Color(0xFFFFFFFF),
-    emblemRing = Color(0x14000000),
-    emblemHalo = Color(0x14834B6B),
-    card = Color(0xF2FFFFFF),
-    cardBorder = Color(0x0F000000),
-    cardHighlight = Color(0xCCFFFFFF),
-    corner = Color(0x332E323C),
-    title = Color(0xFF16171B),
-    subtitle = Color(0xFF6C717D),
-    fieldBg = Color(0xFFF2F3F8),
-    fieldBorder = Color(0x14000000),
-    fieldBorderFocused = Color(0xFF262932),
-    cursor = Color(0xFF262932),
+    emblemRing = Color(0x33B8912E),
+    emblemHalo = Color(0x1FA57F20),
+    card = Color(0xF7FFFFFF),
+    cardBorder = Color(0x26B8912E),
+    cardHighlight = Color(0xE6FFFFFF),
+    corner = Color(0x55A57F20),
+    title = Color(0xFF2A2313),
+    subtitle = Color(0xFF8A7A50),
+    fieldBg = Color(0xFFFAF5E6),
+    fieldBorder = Color(0x1FB8912E),
+    fieldBorderFocused = Color(0xFF8C6D18),
+    cursor = Color(0xFF8C6D18),
     error = Color(0xFFB3261E),
-    accentStart = Color(0xFF31353F),
-    accentEnd = Color(0xFF12141A),
-    onAccent = Color(0xFFF7F8FB),
-    accentDisabled = Color(0xFFE2E4EB),
-    onAccentDisabled = Color(0xFFA4A8B4),
-    shimmer = Color(0x55FFFFFF),
-    scan = Color(0x182E323C),
-    codeDim = Color(0xFF9BA0AC),
+    accentStart = Color(0xFF4A3A12),
+    accentEnd = Color(0xFF1E1708),
+    onAccent = Color(0xFFF5E6A8),
+    accentDisabled = Color(0xFFEDE4CC),
+    onAccentDisabled = Color(0xFFA99A75),
+    shimmer = Color(0x66F5E6A8),
+    scan = Color(0x148C6D18),
+    codeDim = Color(0xFF9C8E6C),
     codeOk = Color(0xFF2E7D4F),
-    barTrack = Color(0xFFE7E8EF),
-    barFill = Color(0xFF3A3F4B),
-    barGlow = Color(0x333A3F4B),
+    barTrack = Color(0xFFEDE4CC),
+    barFill = Color(0xFF8C6D18),
+    barGlow = Color(0x338C6D18),
 )
 
 /** 通关后逐格拼出来的欢迎语。 */
@@ -432,6 +436,9 @@ fun CardKeyScreen(
                     strokeWidth = 1.5f,
                 )
             }
+
+            // ── 金粉：缓慢上浮的微粒，给黑金底色一点活的空气 ──────
+            GoldDust(p = p, modifier = Modifier.fillMaxSize())
 
             // ── HUD 四角 ──────────────────────────────────────────
             Canvas(
@@ -840,6 +847,88 @@ fun CardKeyScreen(
                     expireAt = expireAt,
                 )
             }
+        }
+    }
+}
+
+/**
+ * 金粉层。
+ *
+ * 一组固定分布的光点，按各自不同的速度缓慢上浮并循环。
+ * 位置用固定种子生成，重组时不会重排，避免闪烁。
+ *
+ * 每个点分两层画：一层柔光（大半径低透明）一层实心（小半径高透明），
+ * 叠起来才有金属颗粒的质感，单纯画圆点看起来像噪点。
+ */
+@Composable
+private fun GoldDust(
+    p: GatePalette,
+    modifier: Modifier = Modifier,
+) {
+    val clock = rememberInfiniteTransition(label = "dust")
+    val drift by clock.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(16000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "dustDrift",
+    )
+    val twinkle by clock.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "dustTwinkle",
+    )
+
+    Canvas(modifier = modifier) {
+        // 固定种子，保证每次重组的位置一致
+        val rnd = java.util.Random(20261211L)
+        val count = 38
+        val gold = p.barFill
+
+        repeat(count) {
+            val bx = rnd.nextFloat()
+            val by = rnd.nextFloat()
+            val radiusBase = 0.8f + rnd.nextFloat() * 1.9f
+            // 速度离散：有的几乎不动，有的跑得快，才有层次
+            val speed = 0.25f + rnd.nextFloat() * 0.9f
+            val phase = rnd.nextFloat()
+
+            val y = ((by - drift * speed) % 1f + 1f) % 1f
+            val x = bx + kotlin.math.sin((drift * 6.28f) + phase * 6.28f) * 0.012f
+
+            val cx = size.width * x
+            val cy = size.height * y
+
+            // 越靠上越淡，避免顶部堆积
+            val fade = (1f - y * 0.55f)
+            val baseAlpha = (0.35f + phase * 0.5f) * fade * twinkle
+
+            // 柔光
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        gold.copy(alpha = baseAlpha * 0.42f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(cx, cy),
+                    radius = radiusBase.dp.toPx() * 4.2f,
+                ),
+                radius = radiusBase.dp.toPx() * 4.2f,
+                center = Offset(cx, cy),
+            )
+
+            // 实心核
+            drawCircle(
+                color = gold.copy(alpha = baseAlpha * 0.9f),
+                radius = radiusBase.dp.toPx() * 0.62f,
+                center = Offset(cx, cy),
+            )
         }
     }
 }
