@@ -55,7 +55,7 @@ class MainActivityViewModel(
             moduleDescriptionMaxLines = settingRepo.moduleDescriptionMaxLines,
             backgroundUri = prefs.getString("night_background_uri", "").orEmpty(),
             backgroundIntensity = prefs.getFloat("background_intensity", 1.0f),
-            uiOpacity = prefs.getFloat("ui_opacity", 0.05f),
+            uiOpacity = prefs.getFloat("ui_opacity", 0.5f),
             snowSpeed = prefs.getFloat("snow_speed", 1.0f),
             uiMode = UiMode.fromValue(settingRepo.uiMode),
         )
