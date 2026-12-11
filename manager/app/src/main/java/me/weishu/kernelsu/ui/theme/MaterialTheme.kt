@@ -44,6 +44,8 @@ fun MaterialKernelSUTheme(
         colorScheme = animatedColorScheme,
         motionScheme = MotionScheme.expressive(),
         typography = Typography,
+        // 统一圆角，卡片和按钮都用这套
+        shapes = XhovoShapes,
         content = {
             MonetColorsProvider.UpdateCss(colorScheme)
             content()
