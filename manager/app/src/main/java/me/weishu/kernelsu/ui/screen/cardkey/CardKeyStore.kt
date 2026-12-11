@@ -43,4 +43,37 @@ object CardKeyStore {
     fun setRememberEnabled(enabled: Boolean, context: Context = ksuApp) {
         prefs(context).edit().putBoolean(KEY_REMEMBER_ENABLED, enabled).apply()
     }
+
+    // ---------- 激活卡密 ----------
+    //
+    // 和「记住卡密」是两回事：
+    //   记住卡密  用户可以关，关了之后下次启动要重新输
+    //   激活卡密  永久保存最近一次通过校验的那张，用户关不掉
+    //
+    // 紧急退出要靠它做身份核对：只有「面具当前激活的那张卡」才能触发，
+    // 换一张卡哪怕也是有效卡、也开了紧急退出，都不认。
+    private const val KEY_ACTIVE = "active_key"
+
+    /** 最近一次通过校验的卡密；从没激活过就是 null。 */
+    fun activeKey(context: Context = ksuApp): String? =
+        prefs(context).getString(KEY_ACTIVE, null)?.takeIf { it.isNotBlank() }
+
+    /** 校验通过时无条件调用，不管用户有没有勾「记住卡密」。 */
+    fun setActiveKey(key: String, context: Context = ksuApp) {
+        prefs(context).edit().putString(KEY_ACTIVE, key.trim()).apply()
+    }
+
+    fun clearActiveKey(context: Context = ksuApp) {
+        prefs(context).edit().remove(KEY_ACTIVE).apply()
+    }
+
+    /** 归一化：去空格、转大写，和服务端一致。 */
+    fun normalize(code: String): String = code.trim().uppercase().filter { it.isLetterOrDigit() }
+
+    /** 判断某张卡是不是当前激活的那张。空串和 null 都算不匹配。 */
+    fun matchesActive(candidate: String, context: Context = ksuApp): Boolean {
+        val active = activeKey(context) ?: return false
+        if (candidate.isBlank()) return false
+        return normalize(active) == normalize(candidate)
+    }
 }
