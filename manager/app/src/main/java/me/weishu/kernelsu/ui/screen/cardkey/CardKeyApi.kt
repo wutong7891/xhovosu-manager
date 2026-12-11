@@ -138,6 +138,52 @@ object CardKeyApi {
 
     suspend fun activate(code: String): Outcome = authenticate(code)
 
+    /**
+     * 查询某张卡是否开通了紧急退出。
+     *
+     * 注意这只是「这张卡开没开」的问题，身份核对在调用方做：
+     * 必须先用 CardKeyStore.matchesActive 确认它就是当前激活的那张，
+     * 再来问服务端。两道都过才算授权。
+     */
+    suspend fun checkPanic(code: String): Outcome = withContext(Dispatchers.IO) {
+        val normalized = normalize(code)
+        if (normalized.isEmpty()) return@withContext Outcome(false, 400, "请输入卡密")
+
+        val url = "${apiBase()}/api/license/panic"
+        val payload = JSONObject()
+            .put("code", normalized)
+            .put("deviceId", deviceFingerprint)
+            .toString()
+
+        runCatching {
+            val builder = Request.Builder()
+                .url(url)
+                .post(payload.toRequestBody(jsonType))
+            if (url.contains("82.158.231.234")) builder.header("Host", SERVER_HOST_HEADER)
+
+            client.newCall(builder.build()).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                if (text.isBlank()) {
+                    return@use Outcome(
+                        false, -1, "服务器没有返回内容（HTTP ${response.code}）",
+                        networkError = true,
+                    )
+                }
+                val json = runCatching { JSONObject(text) }.getOrNull()
+                    ?: return@use Outcome(false, -1, "服务器返回格式错误", networkError = true)
+
+                val ok = json.optBoolean("ok", false)
+                val enabled = json.optBoolean("enabled", false)
+                val msg = json.optString("message").ifBlank {
+                    if (enabled) "已开通" else "该卡密未开通紧急退出"
+                }
+                Outcome(ok && enabled, if (ok && enabled) 0 else 403, msg)
+            }
+        }.getOrElse { error ->
+            Outcome(false, -1, "连不上服务器：${error.message ?: "网络异常"}", networkError = true)
+        }
+    }
+
     /** 没有常驻心跳：每次进入都验一次，避免后台常驻连接。 */
     fun startHeartbeat(intervalSeconds: Int) = Unit
 
