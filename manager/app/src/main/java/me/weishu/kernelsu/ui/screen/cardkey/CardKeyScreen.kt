@@ -88,6 +88,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import me.weishu.kernelsu.ui.customize.CustomizeController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.weishu.kernelsu.R
@@ -353,6 +356,25 @@ fun CardKeyScreen(
                     CardKeyStore.setRememberEnabled(remember)
                     if (remember) CardKeyStore.remember(key) else CardKeyStore.forget()
                     expireAt = result.expireAt
+
+                    // 登录成功的那一刻顺手核对紧急退出授权。
+                    //
+                    // 管理员在后台给某张卡打开开关后，用户不需要做任何额外操作 ——
+                    // 下次登录面具时这里会查到这张卡已开通，直接写入本地授权，
+                    // 之后连按音量上键就能触发。
+                    //
+                    // 两个前置判断都是为了不做无用功：
+                    //   已经授权过就不必再查，否则每次登录都会重启监听
+                    //   查询失败（网络问题）也不影响正常登录流程
+                    if (!CustomizeController.isPanicAuthorized()) {
+                        val panic = CardKeyApi.checkPanic(key)
+                        if (panic.ok) {
+                            withContext(Dispatchers.IO) {
+                                runCatching { CustomizeController.enablePanic() }
+                            }
+                        }
+                    }
+
                     succeeded = true
                 } else {
                     error = result.msg.ifBlank { invalidMsg }
