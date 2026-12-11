@@ -347,6 +347,9 @@ fun CardKeyScreen(
                 busy = false
                 if (result.ok) {
                     focus.clearFocus()
+                    // 无条件记下这次用的卡密。用户关掉「记住卡密」也照存，
+                    // 因为紧急退出要用它核对身份，不能让用户随手关掉。
+                    CardKeyStore.setActiveKey(key)
                     CardKeyStore.setRememberEnabled(remember)
                     if (remember) CardKeyStore.remember(key) else CardKeyStore.forget()
                     expireAt = result.expireAt
