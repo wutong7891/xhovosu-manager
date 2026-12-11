@@ -39,6 +39,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 
@@ -280,7 +285,7 @@ fun XhovoSwitch(
         animationSpec = tween(180),
         label = "switchKnob",
     )
-    val trackColor by androidx.compose.animation.animateColorAsState(
+    val trackColor by animateColorAsState(
         targetValue = if (checked) cs.primary else cs.surfaceVariant,
         animationSpec = tween(180),
         label = "switchTrack",
@@ -384,16 +389,16 @@ fun XhovoPulseBar(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary,
 ) {
-    val clock = androidx.compose.animation.core.rememberInfiniteTransition(label = "pulse")
+    val clock = rememberInfiniteTransition(label = "pulse")
     val flow by clock.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            animation = androidx.compose.animation.core.tween(
+        animationSpec = infiniteRepeatable(
+            animation = tween(
                 durationMillis = 1900,
-                easing = androidx.compose.animation.core.LinearEasing,
+                easing = LinearEasing,
             ),
-            repeatMode = androidx.compose.animation.core.RepeatMode.Restart,
+            repeatMode = RepeatMode.Restart,
         ),
         label = "pulseFlow",
     )
