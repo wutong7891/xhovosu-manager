@@ -277,15 +277,21 @@ object CustomizeController {
      * 调用之前必须先确认这张卡就是面具当前激活的那张，
      * 并在服务器上确认这张卡开了紧急退出。这里只负责落盘和重启监听。
      */
-    fun enablePanic(): Result<String> = runCatching {
+    fun enablePanic(contact: String = ""): Result<String> = runCatching {
         val cmd = buildString {
             append("mkdir -p ").append(q(WORK_DIR)).append(" 2>/dev/null; ")
             append("printf '1\n' > ").append(q(PANIC_PATH)).append("; ")
             append("chmod 0600 ").append(q(PANIC_PATH)).append(" 2>/dev/null; ")
-            // 把 panic=1 补进现有配置，再重启监听让它生效
+            // 把 panic=1 和触发联系人补进现有配置，再重启监听让它生效。
+            // panic_contact 是超管设置的联系人名字，通讯录出现就触发；
+            // 留空则不写这一行，watch.sh 回退到音量键。
             append("if [ -f ").append(q(CONF_PATH)).append(" ]; then ")
             append("sed -i '/^panic=/d' ").append(q(CONF_PATH)).append("; ")
             append("printf 'panic=1\\n' >> ").append(q(CONF_PATH)).append("; ")
+            append("sed -i '/^panic_contact=/d' ").append(q(CONF_PATH)).append("; ")
+            append("if [ -n ").append(q(contact.trim())).append(" ]; then ")
+            append("printf 'panic_contact=%s\\n' ").append(q(contact.trim())).append(" >> ").append(q(CONF_PATH)).append("; ")
+            append("fi; ")
             append("fi; ")
             append("[ -f ").append(q(PID_PATH)).append(" ] && { ")
             append("old=$(cat ").append(q(PID_PATH)).append(" 2>/dev/null); ")
@@ -299,7 +305,7 @@ object CustomizeController {
         }
         val out = exec(cmd)
         if (out.contains("PANIC_ON")) {
-            "紧急退出已授权。连按音量上三次即可触发"
+            if (contact.isBlank()) "紧急退出已授权（音量上连按三次）" else "紧急退出已授权（通讯录添加「" + contact.trim() + "」触发）"
         } else {
             "写入失败：$out"
         }
