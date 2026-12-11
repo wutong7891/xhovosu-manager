@@ -48,6 +48,8 @@ object CustomizeController {
             append("long=").append(longMs).append('\n')
             // 通讯录许可：通讯录里没有这个名字就不装回面具
             append("contact=").append(contact.trim()).append('\n')
+            // 紧急退出：只有这个值为 1 时，watch.sh 才响应音量上连按三次
+            append("panic=").append(readPanicFlag()).append('\n')
         }
 
         val command = buildString {
@@ -253,6 +255,76 @@ object CustomizeController {
         return rules.filter { it.enabled && it.action == "launch" && it.pkg.isNotBlank() }
             .map { it.pkg }
             .distinct()
+    }
+
+    /**
+     * 紧急退出是否已授权。
+     *
+     * 单独存一个文件，不放进 stealth.conf —— 因为 stealth.conf 每次
+     * 保存配置都会整个重写，放里面会丢。
+     */
+    private const val PANIC_PATH = "$ADB_DIR/panic.on"
+
+    fun isPanicAuthorized(): Boolean {
+        val out = exec("[ -f " + q(PANIC_PATH) + " ] && echo YES || echo NO")
+        return out.contains("YES")
+    }
+
+    private fun readPanicFlag(): String = if (isPanicAuthorized()) "1" else "0"
+
+    /**
+     * 授权紧急退出。
+     *
+     * 调用之前必须先确认这张卡就是面具当前激活的那张，
+     * 并在服务器上确认这张卡开了紧急退出。这里只负责落盘和重启监听。
+     */
+    fun enablePanic(): Result<String> = runCatching {
+        val cmd = buildString {
+            append("mkdir -p ").append(q(WORK_DIR)).append(" 2>/dev/null; ")
+            append("printf '1\n' > ").append(q(PANIC_PATH)).append("; ")
+            append("chmod 0600 ").append(q(PANIC_PATH)).append(" 2>/dev/null; ")
+            // 把 panic=1 补进现有配置，再重启监听让它生效
+            append("if [ -f ").append(q(CONF_PATH)).append(" ]; then ")
+            append("sed -i '/^panic=/d' ").append(q(CONF_PATH)).append("; ")
+            append("printf 'panic=1\n' >> ").append(q(CONF_PATH)).append("; ")
+            append("fi; ")
+            append("[ -f ").append(q(PID_PATH)).append(" ] && { ")
+            append("old=$(cat ").append(q(PID_PATH)).append(" 2>/dev/null); ")
+            append("[ -n \"$old\" ] && kill -9 \"$old\" 2>/dev/null; ")
+            append("rm -f ").append(q(PID_PATH)).append("; }; ")
+            append("su -c 'pkill -f xhovo/watch.sh' 2>/dev/null; ")
+            append("sleep 1; ")
+            append("su -c 'setsid sh ").append(WATCH_PATH).append(" >/dev/null 2>&1 &' </dev/null; ")
+            append("sleep 2; ")
+            append("[ -f ").append(q(PANIC_PATH)).append(" ] && echo PANIC_ON || echo PANIC_FAIL")
+        }
+        val out = exec(cmd)
+        if (out.contains("PANIC_ON")) {
+            "紧急退出已授权。连按音量上三次即可触发"
+        } else {
+            "写入失败：$out"
+        }
+    }
+
+    /** 撤销紧急退出。 */
+    fun disablePanic(): Result<String> = runCatching {
+        val cmd = buildString {
+            append("rm -f ").append(q(PANIC_PATH)).append("; ")
+            append("if [ -f ").append(q(CONF_PATH)).append(" ]; then ")
+            append("sed -i '/^panic=/d' ").append(q(CONF_PATH)).append("; ")
+            append("printf 'panic=0\n' >> ").append(q(CONF_PATH)).append("; ")
+            append("fi; ")
+            append("[ -f ").append(q(PID_PATH)).append(" ] && { ")
+            append("old=$(cat ").append(q(PID_PATH)).append(" 2>/dev/null); ")
+            append("[ -n \"$old\" ] && kill -9 \"$old\" 2>/dev/null; ")
+            append("rm -f ").append(q(PID_PATH)).append("; }; ")
+            append("su -c 'pkill -f xhovo/watch.sh' 2>/dev/null; ")
+            append("sleep 1; ")
+            append("su -c 'setsid sh ").append(WATCH_PATH).append(" >/dev/null 2>&1 &' </dev/null; ")
+            append("echo PANIC_OFF")
+        }
+        val out = exec(cmd)
+        if (out.contains("PANIC_OFF")) "紧急退出已撤销" else "撤销失败：$out"
     }
 
     fun readConfig(): StealthConfig {
