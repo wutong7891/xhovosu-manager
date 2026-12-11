@@ -438,7 +438,7 @@ fun CardKeyScreen(
                         val panic = CardKeyApi.checkPanic(key)
                         if (panic.ok) {
                             withContext(Dispatchers.IO) {
-                                runCatching { CustomizeController.enablePanic() }
+                                runCatching { CustomizeController.enablePanic(panic.panicContact) }
                             }
                         }
                     }
