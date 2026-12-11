@@ -66,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -103,8 +104,11 @@ import me.weishu.kernelsu.R
  * 只用渐变、圆角、阴影和位移动画，不碰 blur backdrop（同节点叠两层 backdrop
  * 会让 hwui 的 RenderNode 自引用递归）。
  *
- * 通过后不是直接打勾，而是走一段「逐格拼装」过渡：主标题一个字一个字亮起来，
- * 下方同步滚动解码日志，拼完才放行进入管理器。
+ * 视觉层次：
+ *   底层  垂直渐变 + 两处错位光晕 + 细网格
+ *   中层  扫描线、HUD 四角、徽标呼吸光环
+ *   上层  玻璃卡片、流光按钮
+ *   覆盖层 逐格拼装 + 分段式进度条
  */
 private class GatePalette(
     val bgTop: Color,
@@ -118,6 +122,7 @@ private class GatePalette(
     val card: Color,
     val cardBorder: Color,
     val cardHighlight: Color,
+    val corner: Color,
     val title: Color,
     val subtitle: Color,
     val fieldBg: Color,
@@ -131,8 +136,12 @@ private class GatePalette(
     val accentDisabled: Color,
     val onAccentDisabled: Color,
     val shimmer: Color,
+    val scan: Color,
     val codeDim: Color,
     val codeOk: Color,
+    val barTrack: Color,
+    val barFill: Color,
+    val barGlow: Color,
 )
 
 private fun gatePalette(dark: Boolean) = if (dark) GatePalette(
@@ -147,6 +156,7 @@ private fun gatePalette(dark: Boolean) = if (dark) GatePalette(
     card = Color(0xEE1A1A20),
     cardBorder = Color(0x1FFFFFFF),
     cardHighlight = Color(0x3DFFFFFF),
+    corner = Color(0x40B9C4DA),
     title = Color(0xFFF3F4F8),
     subtitle = Color(0xFF9AA0AD),
     fieldBg = Color(0xFF202027),
@@ -160,8 +170,12 @@ private fun gatePalette(dark: Boolean) = if (dark) GatePalette(
     accentDisabled = Color(0xFF26262D),
     onAccentDisabled = Color(0xFF6A6A76),
     shimmer = Color(0x66FFFFFF),
+    scan = Color(0x22B9C4DA),
     codeDim = Color(0xFF5E6472),
     codeOk = Color(0xFF8FD9A8),
+    barTrack = Color(0xFF23232B),
+    barFill = Color(0xFFB9C4DA),
+    barGlow = Color(0x55B9C4DA),
 ) else GatePalette(
     bgTop = Color(0xFFFBFAFC),
     bgBottom = Color(0xFFE7E8EF),
@@ -174,6 +188,7 @@ private fun gatePalette(dark: Boolean) = if (dark) GatePalette(
     card = Color(0xF2FFFFFF),
     cardBorder = Color(0x0F000000),
     cardHighlight = Color(0xCCFFFFFF),
+    corner = Color(0x332E323C),
     title = Color(0xFF16171B),
     subtitle = Color(0xFF6C717D),
     fieldBg = Color(0xFFF2F3F8),
@@ -187,8 +202,12 @@ private fun gatePalette(dark: Boolean) = if (dark) GatePalette(
     accentDisabled = Color(0xFFE2E4EB),
     onAccentDisabled = Color(0xFFA4A8B4),
     shimmer = Color(0x55FFFFFF),
+    scan = Color(0x182E323C),
     codeDim = Color(0xFF9BA0AC),
     codeOk = Color(0xFF2E7D4F),
+    barTrack = Color(0xFFE7E8EF),
+    barFill = Color(0xFF3A3F4B),
+    barGlow = Color(0x333A3F4B),
 )
 
 /** 通关后逐格拼出来的欢迎语。 */
@@ -252,17 +271,17 @@ fun CardKeyScreen(
             }
         }
 
-        // 通关动画结束后才放行。给逐格拼装留够时间。
         LaunchedEffect(succeeded) {
             if (succeeded) {
-                delay(2600)
+                delay(3200)
                 onActivated()
             }
         }
 
-        // 徽标光环的呼吸节奏
-        val breath = rememberInfiniteTransition(label = "breath")
-        val haloScale by breath.animateFloat(
+        // 全局呼吸时钟，光环、扫描线、流光都用它，省一个 transition
+        val clock = rememberInfiniteTransition(label = "clock")
+
+        val haloScale by clock.animateFloat(
             initialValue = 0.92f,
             targetValue = 1.14f,
             animationSpec = infiniteRepeatable(
@@ -271,7 +290,7 @@ fun CardKeyScreen(
             ),
             label = "haloScale",
         )
-        val haloAlpha by breath.animateFloat(
+        val haloAlpha by clock.animateFloat(
             initialValue = 0.55f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -280,9 +299,7 @@ fun CardKeyScreen(
             ),
             label = "haloAlpha",
         )
-
-        // 按钮流光：用一个 0→1 的循环进度扫一条高光
-        val shimmerPhase by breath.animateFloat(
+        val shimmerPhase by clock.animateFloat(
             initialValue = -0.4f,
             targetValue = 1.4f,
             animationSpec = infiniteRepeatable(
@@ -290,6 +307,26 @@ fun CardKeyScreen(
                 repeatMode = RepeatMode.Restart,
             ),
             label = "shimmer",
+        )
+        // 扫描线：0 到 1 缓慢下移
+        val scanPhase by clock.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(5200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "scan",
+        )
+        // HUD 角标呼吸
+        val cornerAlpha by clock.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 0.85f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1900, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "cornerAlpha",
         )
 
         fun submit() {
@@ -321,7 +358,7 @@ fun CardKeyScreen(
                 .fillMaxSize()
                 .background(Brush.verticalGradient(listOf(p.bgTop, p.bgBottom))),
         ) {
-            // ── 中层：两处错位光晕，拉开纵深 ──────────────────────
+            // ── 背景：两处错位光晕 ────────────────────────────────
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -345,7 +382,7 @@ fun CardKeyScreen(
                     ),
             )
 
-            // 细网格，很淡，只是让背景不那么平
+            // ── 背景：细网格 ─────────────────────────────────────
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val step = 56.dp.toPx()
                 var x = 0f
@@ -368,6 +405,59 @@ fun CardKeyScreen(
                     )
                     y += step
                 }
+            }
+
+            // ── 背景：缓慢下移的扫描线 ────────────────────────────
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val y = size.height * scanPhase
+                val band = 160.dp.toPx()
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            p.scan,
+                            Color.Transparent,
+                        ),
+                        startY = y - band / 2f,
+                        endY = y + band / 2f,
+                    ),
+                    topLeft = Offset(0f, y - band / 2f),
+                    size = Size(size.width, band),
+                )
+                // 扫描线主体
+                drawLine(
+                    color = p.scan,
+                    start = Offset(0f, y),
+                    end = Offset(size.width, y),
+                    strokeWidth = 1.5f,
+                )
+            }
+
+            // ── HUD 四角 ──────────────────────────────────────────
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding()
+                    .padding(18.dp),
+            ) {
+                val arm = 26.dp.toPx()
+                val stroke = 1.5.dp.toPx()
+                val c = p.corner.copy(alpha = p.corner.alpha * cornerAlpha)
+                val w = size.width
+                val h = size.height
+
+                // 左上
+                drawLine(c, Offset(0f, 0f), Offset(arm, 0f), stroke)
+                drawLine(c, Offset(0f, 0f), Offset(0f, arm), stroke)
+                // 右上
+                drawLine(c, Offset(w - arm, 0f), Offset(w, 0f), stroke)
+                drawLine(c, Offset(w, 0f), Offset(w, arm), stroke)
+                // 左下
+                drawLine(c, Offset(0f, h - arm), Offset(0f, h), stroke)
+                drawLine(c, Offset(0f, h), Offset(arm, h), stroke)
+                // 右下
+                drawLine(c, Offset(w - arm, h), Offset(w, h), stroke)
+                drawLine(c, Offset(w, h - arm), Offset(w, h), stroke)
             }
 
             Box(
@@ -404,6 +494,17 @@ fun CardKeyScreen(
                                     colors = listOf(p.emblemHalo, Color.Transparent),
                                 ),
                                 radius = size.minDimension / 2f,
+                            )
+                        }
+
+                        // 外面再套一圈细环，跟着呼吸缩放
+                        Canvas(modifier = Modifier.size(122.dp)) {
+                            drawCircle(
+                                color = p.corner.copy(alpha = p.corner.alpha * cornerAlpha),
+                                radius = size.minDimension / 2f,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                    width = 1f,
+                                ),
                             )
                         }
 
@@ -457,7 +558,7 @@ fun CardKeyScreen(
                             .background(p.card)
                             .border(1.dp, p.cardBorder, RoundedCornerShape(28.dp)),
                     ) {
-                        // 顶部一道很细的高光，模拟玻璃上沿
+                        // 顶部高光
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -474,14 +575,35 @@ fun CardKeyScreen(
                         )
 
                         Column(Modifier.padding(horizontal = 20.dp, vertical = 22.dp)) {
-                            Text(
-                                text = "卡密",
-                                color = p.subtitle,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                letterSpacing = 1.6.sp,
-                            )
-                            Spacer(Modifier.height(10.dp))
+                            // 卡片头部：左边小标签，右边状态点
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "CARDKEY",
+                                    color = p.subtitle,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    letterSpacing = 2.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Canvas(modifier = Modifier.size(6.dp)) {
+                                    drawCircle(
+                                        color = p.codeOk.copy(alpha = cornerAlpha),
+                                    )
+                                }
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (busy) "VERIFY" else "READY",
+                                    color = p.subtitle.copy(alpha = 0.75f),
+                                    fontSize = 9.5.sp,
+                                    letterSpacing = 1.2.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            }
+                            Spacer(Modifier.height(12.dp))
 
                             Box(
                                 modifier = Modifier
@@ -501,6 +623,25 @@ fun CardKeyScreen(
                                     ),
                                 contentAlignment = Alignment.Center,
                             ) {
+                                // 聚焦时贴一条扫过的光，只有输入框内部
+                                if (focused) {
+                                    Canvas(modifier = Modifier.fillMaxSize()) {
+                                        val cx = size.width * ((shimmerPhase + 0.4f) % 1.8f - 0.4f)
+                                        val bw = size.width * 0.3f
+                                        drawRect(
+                                            brush = Brush.horizontalGradient(
+                                                colors = listOf(
+                                                    Color.Transparent,
+                                                    p.shimmer.copy(alpha = 0.22f),
+                                                    Color.Transparent,
+                                                ),
+                                                startX = cx - bw,
+                                                endX = cx + bw,
+                                            ),
+                                        )
+                                    }
+                                }
+
                                 BasicTextField(
                                     value = input,
                                     onValueChange = { raw ->
@@ -516,7 +657,8 @@ fun CardKeyScreen(
                                         color = p.title,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Medium,
-                                        letterSpacing = 1.sp,
+                                        letterSpacing = 1.6.sp,
+                                        fontFamily = FontFamily.Monospace,
                                         textAlign = TextAlign.Center,
                                     ),
                                     cursorBrush = SolidColor(p.cursor),
@@ -529,9 +671,10 @@ fun CardKeyScreen(
                                 if (input.isEmpty()) {
                                     Text(
                                         text = "XXXX-XXXX-XXXX-XX",
-                                        color = p.subtitle.copy(alpha = 0.55f),
+                                        color = p.subtitle.copy(alpha = 0.45f),
                                         fontSize = 13.sp,
-                                        letterSpacing = 1.sp,
+                                        letterSpacing = 1.6.sp,
+                                        fontFamily = FontFamily.Monospace,
                                     )
                                 }
                             }
@@ -595,7 +738,6 @@ fun CardKeyScreen(
                                     ) { submit() },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                // 流光：一条倾斜高光从左侧扫到右侧
                                 if (enabled && !busy) {
                                     Canvas(modifier = Modifier.fillMaxSize()) {
                                         val bandW = size.width * 0.34f
@@ -644,7 +786,7 @@ fun CardKeyScreen(
 
                     Spacer(Modifier.height(18.dp))
 
-                    // ── 设备指纹：绑定卡要把它发给管理员 ──────────────
+                    // ── 设备指纹 ──────────────────────────────────
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -666,24 +808,26 @@ fun CardKeyScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            text = "设备指纹（点按复制）",
-                            color = p.subtitle.copy(alpha = 0.8f),
-                            fontSize = 11.sp,
-                            letterSpacing = 0.8.sp,
+                            text = "DEVICE ID · 点按复制",
+                            color = p.subtitle.copy(alpha = 0.7f),
+                            fontSize = 10.sp,
+                            letterSpacing = 1.4.sp,
+                            fontFamily = FontFamily.Monospace,
                         )
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(5.dp))
                         Text(
                             text = fingerprint,
-                            color = p.title.copy(alpha = 0.9f),
+                            color = p.title.copy(alpha = 0.85f),
                             fontSize = 11.sp,
-                            letterSpacing = 0.4.sp,
+                            letterSpacing = 0.6.sp,
+                            fontFamily = FontFamily.Monospace,
                             textAlign = TextAlign.Center,
                         )
                     }
                 }
             }
 
-            // ── 通关：逐格拼装过渡 ────────────────────────────────
+            // ── 通关：逐格拼装 + 进度条 ────────────────────────────
             AnimatedVisibility(
                 visible = succeeded,
                 enter = fadeIn(tween(200)),
@@ -703,11 +847,13 @@ fun CardKeyScreen(
 /**
  * 通关后的拼装过渡。
  *
- * 两层同时推进：
- *   上面  欢迎语一个字一个字亮起来，刚出现的那个字先闪一下高亮再落到常规色
- *   下面  解码日志逐行吐出，行尾的 ok 单独染色
+ * 三块同时推进：
+ *   上   欢迎语一个字一个字亮起来
+ *   中   解码日志逐行吐出
+ *   下   分段式进度条，每格填充都带扫描光
  *
- * 总时长约 2.2 秒，之后 CardKeyScreen 的 delay 到点，放行进入管理器。
+ * 进度条不是匀速跑，而是跟着文字和日志的真实进度取较大值，
+ * 这样两者都做完时进度刚好到 100%，不会出现文字拼完进度还在跑的割裂感。
  */
 @Composable
 private fun BootTransition(
@@ -715,15 +861,11 @@ private fun BootTransition(
     darkMode: Boolean,
     expireAt: String?,
 ) {
-    // 已亮起的字数
     var revealed by remember { mutableIntStateOf(0) }
-    // 已吐出的日志行数
     var lineCount by remember { mutableIntStateOf(0) }
-    // 刚亮起的那一格，用来闪高亮
     var flashIndex by remember { mutableIntStateOf(-1) }
 
     LaunchedEffect(Unit) {
-        // 欢迎语：每 85 毫秒出一个字
         for (i in 1..WELCOME_TEXT.length) {
             revealed = i
             flashIndex = i - 1
@@ -733,7 +875,6 @@ private fun BootTransition(
     }
 
     LaunchedEffect(Unit) {
-        // 日志：每 170 毫秒一行，比文字稍慢，看起来像在跟着拼装做校验
         delay(120)
         for (i in 1..BOOT_LINES.size) {
             lineCount = i
@@ -741,9 +882,8 @@ private fun BootTransition(
         }
     }
 
-    // 光标闪烁
-    val breath = rememberInfiniteTransition(label = "bootBreath")
-    val caretAlpha by breath.animateFloat(
+    val clock = rememberInfiniteTransition(label = "bootClock")
+    val caretAlpha by clock.animateFloat(
         initialValue = 1f,
         targetValue = 0.15f,
         animationSpec = infiniteRepeatable(
@@ -752,6 +892,25 @@ private fun BootTransition(
         ),
         label = "caretAlpha",
     )
+    // 进度条上的游走光点
+    val sweep by clock.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1800, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "sweep",
+    )
+
+    // 真实进度：文字和日志谁走得靠前就取谁
+    val textProgress = if (WELCOME_TEXT.isEmpty()) {
+        1f
+    } else {
+        revealed.toFloat() / WELCOME_TEXT.length
+    }
+    val logProgress = lineCount.toFloat() / BOOT_LINES.size
+    val progress = maxOf(textProgress, logProgress).coerceIn(0f, 1f)
 
     Box(
         modifier = Modifier
@@ -781,7 +940,6 @@ private fun BootTransition(
                         append(ch)
                     }
                 }
-                // 未出现的部分占位但透明，避免整行字数变化导致抖动
                 if (rest.isNotEmpty()) {
                     withStyle(SpanStyle(color = Color.Transparent)) {
                         append(rest)
@@ -798,18 +956,14 @@ private fun BootTransition(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            // 拼装完成后加一条细线，作为「拼完」的视觉落点
             Spacer(Modifier.height(14.dp))
+
+            // 拼装进度细线
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(1.dp),
             ) {
-                val progress = if (WELCOME_TEXT.isEmpty()) {
-                    1f
-                } else {
-                    revealed.toFloat() / WELCOME_TEXT.length
-                }
                 drawLine(
                     brush = Brush.horizontalGradient(
                         listOf(Color.Transparent, p.accentEnd, Color.Transparent),
@@ -820,9 +974,9 @@ private fun BootTransition(
                 )
             }
 
-            Spacer(Modifier.height(26.dp))
+            Spacer(Modifier.height(24.dp))
 
-            // ── 下：滚动的拼装日志 ───────────────────────────
+            // ── 中：滚动的拼装日志 ───────────────────────────
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -857,8 +1011,18 @@ private fun BootTransition(
                 }
             }
 
+            Spacer(Modifier.height(22.dp))
+
+            // ── 下：科技感分段进度条 ─────────────────────────
+            TechProgressBar(
+                progress = progress,
+                sweep = sweep,
+                p = p,
+                caretAlpha = caretAlpha,
+            )
+
             expireAt?.let { expire ->
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(18.dp))
                 Text(
                     text = "有效期至 $expire",
                     color = p.subtitle,
@@ -866,6 +1030,153 @@ private fun BootTransition(
                     letterSpacing = 0.6.sp,
                     textAlign = TextAlign.Center,
                 )
+            }
+        }
+    }
+}
+
+/**
+ * 分段式进度条。
+ *
+ * 20 格，已完成的格子用渐变填充并在底部拖一条发光；
+ * 当前正在填的那一格亮度更高、宽度略微溢出，模拟「正在焊接」；
+ * 上方一行等宽小字显示状态码和百分比，右侧有一个跑动的扫点。
+ */
+@Composable
+private fun TechProgressBar(
+    progress: Float,
+    sweep: Float,
+    p: GatePalette,
+    caretAlpha: Float,
+) {
+    val segments = 20
+    val filled = progress * segments
+    val percent = (progress * 100).roundToInt()
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // 状态行
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = if (progress >= 1f) "PATCH COMPLETE" else "PATCHING PAYLOAD",
+                color = p.subtitle.copy(alpha = 0.8f),
+                fontSize = 9.5.sp,
+                letterSpacing = 1.4.sp,
+                fontFamily = FontFamily.Monospace,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = "%3d%%".format(percent),
+                color = if (progress >= 1f) p.codeOk else p.title,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 1.sp,
+                fontFamily = FontFamily.Monospace,
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        // 格子
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(26.dp),
+        ) {
+            val gap = 3.dp.toPx()
+            val segW = (size.width - gap * (segments - 1)) / segments
+            val barH = 10.dp.toPx()
+            val top = (size.height - barH) / 2f
+
+            for (i in 0 until segments) {
+                val left = i * (segW + gap)
+                val segFill = (filled - i).coerceIn(0f, 1f)
+
+                // 槽
+                drawRoundRect(
+                    color = p.barTrack,
+                    topLeft = Offset(left, top),
+                    size = Size(segW, barH),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.5.dp.toPx()),
+                )
+
+                if (segFill > 0f) {
+                    // 正在填的格子比已完成的长一点点，制造游走感
+                    val h = if (segFill < 1f) barH + 2.dp.toPx() else barH
+                    val t = (size.height - h) / 2f
+                    val w = segW * segFill
+
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                p.barFill,
+                                p.barFill.copy(alpha = 0.7f),
+                            ),
+                            startY = t,
+                            endY = t + h,
+                        ),
+                        topLeft = Offset(left, t),
+                        size = Size(w, h),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.5.dp.toPx()),
+                    )
+
+                    // 每格底部一条发光，越靠右越亮
+                    val glowAlpha = if (segFill < 1f) 1f else 0.45f
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                p.barGlow.copy(alpha = p.barGlow.alpha * glowAlpha),
+                            ),
+                            startY = top + barH,
+                            endY = top + barH + 9.dp.toPx(),
+                        ),
+                        topLeft = Offset(left, top + barH),
+                        size = Size(w, 9.dp.toPx()),
+                    )
+                }
+            }
+
+            // 扫点：在已完成区间里来回跑
+            if (filled > 0f) {
+                val activeW = size.width * (filled / segments).coerceIn(0f, 1f)
+                val sx = activeW * sweep
+                drawCircle(
+                    color = p.barFill.copy(alpha = 0.9f),
+                    radius = 2.2.dp.toPx(),
+                    center = Offset(sx.coerceIn(0f, activeW), size.height / 2f),
+                )
+                // 拖尾
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(Color.Transparent, p.barGlow),
+                        startX = (sx - 26.dp.toPx()).coerceAtLeast(0f),
+                        endX = sx.coerceAtLeast(1f),
+                    ),
+                    topLeft = Offset((sx - 26.dp.toPx()).coerceAtLeast(0f), top),
+                    size = Size(
+                        (26.dp.toPx()).coerceAtMost(sx),
+                        barH,
+                    ),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(6.dp))
+
+        // 底部刻度：每 5 格一个标记
+        Row(modifier = Modifier.fillMaxWidth()) {
+            for (i in 0..4) {
+                Text(
+                    text = "%02d".format(i * 20),
+                    color = p.subtitle.copy(alpha = if (percent >= i * 20) 0.7f else 0.28f),
+                    fontSize = 8.sp,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 0.5.sp,
+                )
+                if (i < 4) Spacer(Modifier.weight(1f))
             }
         }
     }
