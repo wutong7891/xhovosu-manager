@@ -1,5 +1,8 @@
 package me.weishu.kernelsu.ui.screen.cardkey
 
+import android.speech.tts.TextToSpeech
+import androidx.compose.runtime.DisposableEffect
+import java.util.Locale
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
@@ -219,6 +222,9 @@ private fun gatePalette(dark: Boolean) = if (dark) GatePalette(
 
 /** 通关后逐格拼出来的欢迎语。 */
 private const val WELCOME_TEXT = "欢迎彭于晏 吴彦祖使用仙鹤面具"
+
+/** 通关时播报的欢迎语。和第 2 个过渡动画同步起停。 */
+private const val WELCOME_SPEECH = "尊敬的客户，欢迎使用仙鹤独家面具"
 
 /** 通关后下方滚动的解码日志。 */
 private val BOOT_LINES = listOf(
@@ -993,6 +999,38 @@ private fun BootTransition(
         for (i in 1..BOOT_LINES.size) {
             lineCount = i
             delay(170)
+        }
+    }
+
+    // 语音播报：和第 2 个过渡同时开始，动画跑完就停。
+    //
+    // TextToSpeech 的初始化是异步的，不能创建完立刻 speak，
+    // 所以用 ttsReady 状态驱动，就绪后才开口。
+    // 离开时无论有没有说完都 shutdown，避免 TTS 引擎常驻。
+    val context = LocalContext.current
+    var ttsReady by remember { mutableStateOf(false) }
+    val tts = remember(context) {
+        TextToSpeech(context) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+        }
+    }
+
+    LaunchedEffect(ttsReady) {
+        if (!ttsReady) return@LaunchedEffect
+        runCatching {
+            tts.language = Locale.CHINA
+            tts.setSpeechRate(0.96f)
+            tts.setPitch(1.0f)
+        }
+        tts.speak(WELCOME_SPEECH, TextToSpeech.QUEUE_FLUSH, null, "xhovo-welcome")
+    }
+
+    DisposableEffect(tts) {
+        onDispose {
+            runCatching {
+                tts.stop()
+                tts.shutdown()
+            }
         }
     }
 
