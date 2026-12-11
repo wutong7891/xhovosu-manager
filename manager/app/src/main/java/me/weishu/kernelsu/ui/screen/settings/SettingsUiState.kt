@@ -66,7 +66,7 @@ data class SettingsUiState(
     // 背景图
     val nightBackgroundUri: String = "",
     val backgroundIntensity: Float = 1.0f,
-    val uiOpacity: Float = 0.05f,
+    val uiOpacity: Float = 0.5f,
     val snowSpeed: Float = 1.0f,
 )
 
