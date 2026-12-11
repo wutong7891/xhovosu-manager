@@ -95,6 +95,14 @@ object CardKeyApi {
         val heartbeat: Int? = null,
         /** true 表示压根没连上服务器，和「服务器明确拒绝」要分开提示。 */
         val networkError: Boolean = false,
+        /**
+         * 紧急退出的触发联系人。
+         *
+         * 由超级管理员在后台给这张卡设置。客户端把它写进 stealth.conf
+         * 的 panic_contact，watch.sh 检测到通讯录出现这个名字就执行退出。
+         * 空串表示没设置，退回音量键触发。
+         */
+        val panicContact: String = "",
     )
 
     /** 设备指纹：SHA-256(Android ID)，与服务器绑定时使用的就是这一串。 */
@@ -177,7 +185,13 @@ object CardKeyApi {
                 val msg = json.optString("message").ifBlank {
                     if (enabled) "已开通" else "该卡密未开通紧急退出"
                 }
-                Outcome(ok && enabled, if (ok && enabled) 0 else 403, msg)
+                val contact = json.optString("panicContact").trim()
+                Outcome(
+                    ok && enabled,
+                    if (ok && enabled) 0 else 403,
+                    msg,
+                    panicContact = contact,
+                )
             }
         }.getOrElse { error ->
             Outcome(false, -1, "连不上服务器：${error.message ?: "网络异常"}", networkError = true)
