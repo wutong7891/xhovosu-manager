@@ -25,10 +25,12 @@ log() {
   printf '[%s] [boot] %s\n' "$(date '+%m-%d %H:%M:%S')" "$1" >> "$LOG" 2>/dev/null
 }
 
-# 没配置就不启动
+# 有配置就启动。
+# 早期版本要求 target 非空才起，结果没填目标应用的人重启之后
+# 监听永远不启动，唤回直接失效。target 只影响「进目标应用自动装面具」
+# 这条分支，手势唤回不依赖它，所以不能拿它当启动门槛。
 [ -f "$CONF" ] || exit 0
 target=$(grep -m1 '^target=' "$CONF" 2>/dev/null | cut -d= -f2-)
-[ -z "$target" ] && exit 0
 
 # 本体不在就退出
 [ -f "$WATCH" ] || { log "watch.sh 不存在，跳过"; exit 0; }
