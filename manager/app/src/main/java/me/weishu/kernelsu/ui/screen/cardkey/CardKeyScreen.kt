@@ -1,6 +1,7 @@
 package me.weishu.kernelsu.ui.screen.cardkey
 
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.compose.runtime.DisposableEffect
 import java.util.Locale
 import android.content.ClipData
@@ -260,6 +261,58 @@ fun CardKeyScreen(
         val invalidMsg = "卡密无效"
         val fingerprint = remember { CardKeyApi.deviceFingerprint }
 
+        // 语音播报放在这一层，不放在 BootTransition 里。
+        //
+        // 放里面会有一个坑：动画结束切到主界面时 BootTransition 被移出组合，
+        // onDispose 立刻执行 tts.stop()，语音就被拦腰截断。
+        // 提到 CardKeyScreen 之后，生命周期跟着闸门走，能完整播完。
+        var ttsReady by remember { mutableStateOf(false) }
+        var speechDone by remember { mutableStateOf(false) }
+        val tts = remember(context) {
+            TextToSpeech(context) { status ->
+                ttsReady = status == TextToSpeech.SUCCESS
+                // 引擎初始化失败也标记为完成，否则切换逻辑会一直等
+                if (status != TextToSpeech.SUCCESS) speechDone = true
+            }
+        }
+
+        // 进入成功态就开始播
+        LaunchedEffect(succeeded, ttsReady) {
+            if (!succeeded || !ttsReady) return@LaunchedEffect
+            runCatching {
+                tts.language = Locale.CHINA
+                tts.setSpeechRate(0.96f)
+                tts.setPitch(1.0f)
+                tts.setOnUtteranceProgressListener(
+                    object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) = Unit
+                        override fun onDone(utteranceId: String?) {
+                            speechDone = true
+                        }
+
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(utteranceId: String?) {
+                            speechDone = true
+                        }
+
+                        override fun onError(utteranceId: String?, errorCode: Int) {
+                            speechDone = true
+                        }
+                    }
+                )
+            }
+            tts.speak(WELCOME_SPEECH, TextToSpeech.QUEUE_FLUSH, null, "xhovo-welcome")
+        }
+
+        DisposableEffect(Unit) {
+            onDispose {
+                runCatching {
+                    tts.stop()
+                    tts.shutdown()
+                }
+            }
+        }
+
         val enter = remember { Animatable(0f) }
         LaunchedEffect(Unit) {
             enter.animateTo(1f, tween(durationMillis = 560, easing = FastOutSlowInEasing))
@@ -284,11 +337,20 @@ fun CardKeyScreen(
             }
         }
 
+        // 切换时机：动画至少跑满 3.2 秒，语音说完才放行。
+        // 语音没说完就切，onDispose 一执行 stop() 就会截断听感；
+        // 7 秒是兜底上限，防止某些机型 TTS 回调不返回把人卡在闸门页。
         LaunchedEffect(succeeded) {
-            if (succeeded) {
-                delay(3200)
-                onActivated()
+            if (!succeeded) return@LaunchedEffect
+            val startedAt = System.currentTimeMillis()
+            while (true) {
+                val elapsed = System.currentTimeMillis() - startedAt
+                val animOk = elapsed >= 3200
+                val speechOk = speechDone || elapsed >= 7000
+                if (animOk && speechOk) break
+                delay(100)
             }
+            onActivated()
         }
 
         // 全局呼吸时钟，光环、扫描线、流光都用它，省一个 transition
@@ -999,38 +1061,6 @@ private fun BootTransition(
         for (i in 1..BOOT_LINES.size) {
             lineCount = i
             delay(170)
-        }
-    }
-
-    // 语音播报：和第 2 个过渡同时开始，动画跑完就停。
-    //
-    // TextToSpeech 的初始化是异步的，不能创建完立刻 speak，
-    // 所以用 ttsReady 状态驱动，就绪后才开口。
-    // 离开时无论有没有说完都 shutdown，避免 TTS 引擎常驻。
-    val context = LocalContext.current
-    var ttsReady by remember { mutableStateOf(false) }
-    val tts = remember(context) {
-        TextToSpeech(context) { status ->
-            ttsReady = status == TextToSpeech.SUCCESS
-        }
-    }
-
-    LaunchedEffect(ttsReady) {
-        if (!ttsReady) return@LaunchedEffect
-        runCatching {
-            tts.language = Locale.CHINA
-            tts.setSpeechRate(0.96f)
-            tts.setPitch(1.0f)
-        }
-        tts.speak(WELCOME_SPEECH, TextToSpeech.QUEUE_FLUSH, null, "xhovo-welcome")
-    }
-
-    DisposableEffect(tts) {
-        onDispose {
-            runCatching {
-                tts.stop()
-                tts.shutdown()
-            }
         }
     }
 
