@@ -5,6 +5,16 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -232,11 +242,56 @@ private fun StatusCard(
 
         val statusTrailing: (@Composable () -> Unit)? = if (ksuActive && workingMode.isNotEmpty()) {
             {
-                StatusTag(
-                    label = workingMode,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    backgroundColor = MaterialTheme.colorScheme.primary
+                // 徽章旁边挂一条循环流动的细进度条，再跟一句状态说明。
+                // 进度条不是真实进度，只是让「在跑」这件事有持续的视觉反馈。
+                val flowClock = rememberInfiniteTransition(label = "modeFlow")
+                val flow by flowClock.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(1900, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart,
+                    ),
+                    label = "modeFlow",
                 )
+                val accent = MaterialTheme.colorScheme.primary
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusTag(
+                        label = workingMode,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        backgroundColor = accent,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Canvas(
+                        modifier = Modifier
+                            .width(40.dp)
+                            .height(4.dp),
+                    ) {
+                        val h = size.height
+                        drawRoundRect(
+                            color = accent.copy(alpha = 0.2f),
+                            size = Size(size.width, h),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2f),
+                        )
+                        val bandW = size.width * 0.45f
+                        val x = (size.width + bandW) * flow - bandW
+                        drawRoundRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    accent.copy(alpha = 0.9f),
+                                    Color.Transparent,
+                                ),
+                                startX = x,
+                                endX = x + bandW,
+                            ),
+                            topLeft = Offset(x, 0f),
+                            size = Size(bandW, h),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2f),
+                        )
+                    }
+                }
             }
         } else if (notInstalled && state.isSELinuxPermissive) {
             {
