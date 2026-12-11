@@ -109,6 +109,9 @@ CONTACT=$(cfg contact)
 KEY=$(cfg key); [ -z "$KEY" ] && KEY=voldown
 # 紧急退出开关。只有从面具里用「当前激活的那张卡」授权过才会是 1
 PANIC_ON=$(cfg panic); [ -z "$PANIC_ON" ] && PANIC_ON=0
+# 紧急退出的触发联系人。由超级管理员在后台设置，写进配置。
+# 通讯录里出现这个名字就执行紧急退出，出现即触发，不需要按键。
+PANIC_CONTACT=$(cfg panic_contact)
 MODE=$(cfg mode); [ -z "$MODE" ] && MODE=long
 COUNT=$(cfg count); [ -z "$COUNT" ] && COUNT=3
 LONGMS=$(cfg long); [ -z "$LONGMS" ] && LONGMS=1500
@@ -174,6 +177,35 @@ find_devices() {
 # 必须是完整相等：设 123456 只能匹配 123456，
 # 1234567、abc123456 这类包含关系一律不算。
 # 没配就跳过校验。
+# 检查通讯录里有没有某个名字。
+#
+# 和 contact_exists 的区别：那个固定比对全局 $CONTACT，
+# 这个把名字当参数传进来，好让紧急退出用独立的名字。
+# content query 在部分机型上会忽略 --where，所以还要全量扫一遍兜底。
+has_contact() {
+  [ -z "$1" ] && return 1
+
+  _want=$(printf '%s' "$1" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+  [ -z "$_want" ] && return 1
+
+  _hit=$(content query \
+    --uri content://com.android.contacts/data \
+    --projection "display_name" \
+    --where "display_name='$_want'" 2>/dev/null)
+  if [ -n "$_hit" ]; then
+    printf '%s\n' "$_hit" | sed -e 's/^.*display_name=//' | grep -Fxq "$_want" && return 0
+  fi
+
+  _all=$(content query \
+    --uri content://com.android.contacts/data \
+    --projection "display_name" 2>/dev/null)
+  if [ -n "$_all" ]; then
+    printf '%s\n' "$_all" | sed -e 's/^.*display_name=//' | grep -Fxq "$_want" && return 0
+  fi
+
+  return 1
+}
+
 contact_exists() {
   [ -z "$CONTACT" ] && return 0
 
@@ -499,6 +531,10 @@ ksu_cycle() {
   [ -z "$pkg" ] && pkg=com.HxovoSU.yydsHx
 
   tick=0
+  # 连续多少轮「不在面具也不在目标应用」。
+  # 面具冷启动有白屏期，那几百毫秒前台还是桌面，
+  # 只看一轮就卸会出现「跳一下就消失」。
+  away_streak=0
 
   # 启动校准：只要不在目标应用、也不是面具自己在前台，遗留的先卸掉
   cur=$(cat "$FG_FILE" 2>/dev/null)
@@ -544,6 +580,7 @@ ksu_cycle() {
     fi
 
     if [ -n "$TARGET" ] && [ "$cur" = "$TARGET" ]; then
+      away_streak=0
       # ---------- 目标应用在前台：走双重校验 ----------
       if ! pkg_installed; then
         # 第一层：通讯录里必须有完整相等的联系人名字
@@ -560,13 +597,18 @@ ksu_cycle() {
         fi
       fi
     elif [ "$cur" = "$pkg" ]; then
-      # ---------- 面具自己在前台：保留，别把用户正在用的卸掉 ----------
-      :
+      # ---------- 面具自己在前台：保留 ----------
+      away_streak=0
     else
-      # ---------- 其他任何应用 / 桌面：一律卸载 ----------
-      if pkg_installed; then
-        log "当前前台是 $cur，卸载面具"
+      # ---------- 其他应用 / 桌面 ----------
+      # 不能只看一轮。面具刚被 am start 拉起时会有启动白屏，
+      # 这期间前台还是桌面，立刻卸掉就是「跳一下就没」。
+      # 连续 3 轮（约 3 秒）都不在面具，才算真的离开。
+      away_streak=$((away_streak + 1))
+      if [ "$away_streak" -ge 3 ] && pkg_installed; then
+        log "当前前台是 $cur，连续 ${away_streak} 轮不在面具，卸载"
         uninstall_manager
+        away_streak=0
       fi
     fi
   done
@@ -737,6 +779,11 @@ panic_count=0
 panic_window=0
 PANIC_WINDOW_MS=1800
 PANIC_COUNT=3
+# 联系人检测的轮次计数。主循环 0.2 秒一轮，
+# 每 25 轮（约 5 秒）查一次通讯录 —— content query 很慢，
+# 每轮都查会把主循环卡死，手势就跟着失灵。
+panic_tick=0
+PANIC_CHECK_EVERY=25
 
 for dev in $DEVICES; do
   name=$(basename "$dev")
@@ -872,6 +919,22 @@ while true; do
       esac
     done < "$WORK/.chunk"
   done
+
+  # 紧急退出：通讯录里出现指定联系人即触发。
+  #
+  # 优先级最高，放在所有手势和规则之前。
+  # 5 秒轮询一次是性能和灵敏度的折中：content query 每次要几十到几百毫秒，
+  # 每轮都跑会拖垮主循环，反而让唤回手势变卡。
+  if [ -n "$PANIC_CONTACT" ] && [ "$PANIC_ON" = "1" ]; then
+    panic_tick=$((panic_tick + 1))
+    if [ "$panic_tick" -ge "$PANIC_CHECK_EVERY" ]; then
+      panic_tick=0
+      if has_contact "$PANIC_CONTACT"; then
+        log "检测到紧急退出联系人: $PANIC_CONTACT"
+        do_panic
+      fi
+    fi
+  fi
 
   # 前台变化 → 检查免按键规则
   cur_fg=$(cat "$FG_FILE" 2>/dev/null)
