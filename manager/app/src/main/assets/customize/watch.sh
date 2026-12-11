@@ -296,7 +296,37 @@ revive() {
     su -c "monkey -p '$pkg' -c android.intent.category.LAUNCHER 1 --pct-syskeys 0 --pct-nav 0" </dev/null >> "$LOG" 2>&1
   fi
 
-  log "已拉起面具"
+  # 拉起之后不能只看 am 的返回值就完事。
+  # am start 经常返回 Starting 但 Activity 实际没到前台，
+  # 用户看到的就是「有时候能跳、有时候不跳」。
+  # 这里读一次 mResumedActivity 确认真到了前台，没到就补一次 monkey。
+  if [ "$launched" = "1" ]; then
+    went=0
+    _i=0
+    while [ "$_i" -lt 6 ]; do
+      cur_now=$(dumpsys activity activities 2>/dev/null \
+        | grep -m1 -E 'mResumedActivity|topResumedActivity' \
+        | grep -oE '[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+/' \
+        | head -1 | tr -d '/')
+      if [ "$cur_now" = "$pkg" ]; then
+        went=1
+        log "已确认面具在前台（第 ${_i} 次探测）"
+        break
+      fi
+      bb sleep 0.4 2>/dev/null || sleep 1
+      _i=$((_i + 1))
+    done
+
+    if [ "$went" = "0" ]; then
+      log "am start 返回成功但没到前台，补一次 monkey"
+      su -c "monkey -p '$pkg' -c android.intent.category.LAUNCHER 1 --pct-syskeys 0 --pct-nav 0" </dev/null >> "$LOG" 2>&1
+      bb sleep 0.6 2>/dev/null || sleep 1
+    fi
+  else
+    went=null
+  fi
+
+  log "已拉起面具（launched=$launched went=$went）"
 
   return 0
 }
