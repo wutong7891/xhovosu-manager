@@ -490,20 +490,38 @@ private const val HIDE_DATA_OLD = "/data/adb/7khide"
         //
         // 面具通过 KernelSU 的 JNI 拿 root，能写 /data/adb。
         // 登录这一刻是唯一能执行 root 命令的时机，所以顺手做掉。
+        // 删软链必须成功，否则面具进主界面就崩。
+        // 循环重试 5 次，每次检查是否真的删掉了。
+        var removed = false
+        var lastList = ""
+        for (attempt in 1..5) {
+            lastList = exec(
+                "rm -f /data/adb/modules/k7hide 2>/dev/null; " +
+                "rm -f /data/adb/modules/7khide 2>/dev/null; " +
+                "sleep 0.2; " +
+                "ls /data/adb/modules/ 2>/dev/null | tr '\\n' ' '"
+            )
+            // 输出里不该再出现 k7hide
+            if (!lastList.contains("k7hide")) {
+                removed = true
+                break
+            }
+            Thread.sleep(200)
+        }
+
+        // 写 web-hash
         exec(
-            "rm -f /data/adb/modules/k7hide 2>/dev/null; " +
-            "rm -f /data/adb/modules/7khide 2>/dev/null; " +
             "mkdir -p " + q(HIDE_DATA_NEW) + " 2>/dev/null; " +
             "printf '%s' " + q(hash) + " > " + q(HIDE_DATA_NEW + "/web-hash") +
             " 2>/dev/null; " +
-            "chmod 0600 " + q(HIDE_DATA_NEW + "/web-hash") + " 2>/dev/null; " +
-            // 旧路径也写一份，兼容还没升级的二进制
-            "printf '%s' " + q(hash) + " > " + q("/data/adb/XhDZ__/web-hash") +
-            " 2>/dev/null; " +
-            "ls /data/adb/modules/ | tr '\\n' ' '"
+            "chmod 0600 " + q(HIDE_DATA_NEW + "/web-hash") + " 2>/dev/null"
         )
 
-        "网页卡密已绑定"
+        if (removed) {
+            "网页卡密已绑定，重复模块已清理（模块列表: " + lastList.trim() + "）"
+        } else {
+            "网页卡密已绑定，但重复模块没删掉（模块列表: " + lastList.trim() + "）"
+        }
     }
 
     /** 隐身模块是否已装。 */
