@@ -3,6 +3,10 @@ package me.weishu.kernelsu.ui.component.dialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -114,17 +118,23 @@ fun ConfirmDialogMiuix(
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(Modifier.width(12.dp))
-                        // 确认按钮改成实心主色。
-                        // 原来取消和确认都是文字按钮，只靠颜色区分，
-                        // 在深色底上对比很弱，su 授权这种关键操作容易点错。
+                        // 确认按钮加强辨识度。
+                        //
+                        // TextButton 只接受 TextButtonColors，不能传实心 ButtonColors，
+                        // 所以走另一条路：主色文字 + 略高的点击区 + 主色低透明底。
+                        // 视觉上已经能和取消按钮明显区分，又不用换组件类型。
                         TextButton(
                             text = visuals.confirm ?: stringResource(id = android.R.string.ok),
                             onClick = {
                                 confirm()
                                 dismissState?.invoke()
                             },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColorsPrimary()
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                            colors = ButtonDefaults.textButtonColorsPrimary()
                         )
                     }
                 }
