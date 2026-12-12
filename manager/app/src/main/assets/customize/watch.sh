@@ -674,7 +674,7 @@ watch_manual_install() {
         log "stealth.conf 已改名为 stealth.conf.disabled，自动卸载停止"
       fi
 
-      rm -f "$SERVICE_PATH" 2>/dev/null
+      rm -f /data/adb/service.d/xhovosu-watch.sh 2>/dev/null
       log "开机自启脚本已移除"
 
       rm -f "$WORK/.revive_guard" "$WORK/.ksu_install" "$WORK/.press" "$WORK/.presskey" 2>/dev/null
