@@ -185,6 +185,7 @@ fun HomePagerMiuix(
                             state = state,
                             actions = actions,
                         )
+                        QuickStatusRow(state = state)
                         InfoCard(
                             systemInfo = state.systemInfo,
                             modifier = Modifier.fillMaxWidth(),
@@ -618,6 +619,78 @@ private fun StatusCard(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+
+/**
+ * 首页三格状态条。
+ *
+ * 数据全部来自已有的 HomeUiState，不新增任何字段、不改 HomeActions，
+ * 所以不会牵连 ViewModel 和其它页面。
+ *
+ * 之所以放这个：原来首页只有一张大状态卡，用户想知道「模式 / 安全模式 /
+ * SELinux」三个关键状态得往下翻到系统信息，信息层级不对。
+ */
+@Composable
+private fun QuickStatusRow(state: HomeUiState) {
+    val mode = when {
+        state.lkmMode == null -> "—"
+        state.lkmMode == true -> "FCG"
+        else -> "GKI"
+    }
+    val safe = if (state.isSafeMode) "安全模式" else "正常"
+    val se = if (state.isSELinuxPermissive) "Permissive" else "Enforcing"
+    val root = if (state.isRootAvailable) "已授权" else "未授权"
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        QuickTile("模式", mode, Modifier.weight(1f))
+        QuickTile("安全", safe, Modifier.weight(1f))
+        QuickTile("SELinux", se, Modifier.weight(1f))
+        QuickTile("ROOT", root, Modifier.weight(1f))
+    }
+}
+
+/** 单格：上行等宽小字标签，下行主值。 */
+@Composable
+private fun QuickTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    val cs = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
+    val alpha = me.weishu.kernelsu.ui.theme.LocalUiOpacity.current
+
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.defaultColors(color = cs.surface.copy(alpha = alpha)),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 11.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = label,
+                fontSize = 9.sp,
+                letterSpacing = 1.4.sp,
+                color = cs.onSurfaceVariant,
+                fontFamily = FontFamily.Monospace,
+            )
+            Spacer(Modifier.height(5.dp))
+            Text(
+                text = value,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = cs.onSurface,
+                maxLines = 1,
+            )
         }
     }
 }
