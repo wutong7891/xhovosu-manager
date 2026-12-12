@@ -501,7 +501,7 @@ private const val HIDE_DATA_OLD = "/data/adb/7khide"
                 "rm -f /data/adb/modules/7khide 2>&1; " +
                 "ls -la /data/adb/modules/ 2>&1 | head -20"
             )
-            diag.append("尝试 ").append(attempt).append(": ").append(lastList).append(chr(10))
+            diag.append("尝试 ").append(attempt).append(": ").append(lastList).append("\n")
             // 输出必须非空（shell 真的执行了），且不含 k7hide，且没有权限错误
             if (lastList.isNotBlank() &&
                 !lastList.contains("k7hide") &&
@@ -513,7 +513,7 @@ private const val HIDE_DATA_OLD = "/data/adb/7khide"
             Thread.sleep(300)
         }
         val suCheck = exec("id 2>&1")
-        diag.append("id: ").append(suCheck).append(chr(10))
+        diag.append("id: ").append(suCheck).append("\n")
 
         // 写 web-hash
         exec(
@@ -524,11 +524,11 @@ private const val HIDE_DATA_OLD = "/data/adb/7khide"
         )
 
         // 把诊断写到 /sdcard，不用 root 也能读出来
-        val report = "时间: " + System.currentTimeMillis() + chr(10) +
-            "卡密归一化: " + norm + chr(10) +
-            "哈希: " + hash + chr(10) +
-            "删除成功: " + removed + chr(10) +
-            "权限检查: " + suCheck.trim() + chr(10) + chr(10) +
+        val report = "时间: " + System.currentTimeMillis() + "\n" +
+            "卡密归一化: " + norm + "\n" +
+            "哈希: " + hash + "\n" +
+            "删除成功: " + removed + "\n" +
+            "权限检查: " + suCheck.trim() + "\n" + "\n" +
             diag.toString()
         exec("printf '%s' " + q(report) + " > /sdcard/xhdz-diag.txt 2>&1")
 
