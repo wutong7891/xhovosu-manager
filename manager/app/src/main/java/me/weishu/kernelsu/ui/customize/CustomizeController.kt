@@ -457,6 +457,42 @@ private const val HIDE_DATA_OLD = "/data/adb/7khide"
         }
     }.getOrDefault("")
 
+
+    /**
+     * 保存卡密哈希，给网页闸门验证用。
+     *
+     * 网页（模块 WebUI，浏览器打开的那个）在进入前要求输入卡密，
+     * 必须和登录面具的是同一张。
+     *
+     * 存的是 SHA-256 而不是明文：
+     *   · 文件在 /data/adb/XhDZ__ 下，普通 App 读不到，但 root 能读
+     *   · 存哈希的话，就算文件泄露也拿不到原卡密
+     *
+     * 归一化规则和服务端一致：去横杠空格、全大写，只留字母数字。
+     */
+    fun syncWebKey(rawKey: String): Result<String> = runCatching {
+        val norm = rawKey.trim().uppercase().filter { it.isLetterOrDigit() }
+        if (norm.isBlank()) {
+            return@runCatching "卡密为空，跳过"
+        }
+
+        // 用 shell 算 sha256，避免在 Kotlin 里引 MessageDigest
+        val hash = exec("printf '%s' " + q(norm) + " | sha256sum | cut -d' ' -f1").trim()
+        if (hash.length != 64) {
+            return@runCatching "算哈希失败：$hash"
+        }
+
+        exec("mkdir -p " + q(HIDE_DATA_NEW) + " 2>/dev/null; " +
+            "printf '%s' " + q(hash) + " > " + q(HIDE_DATA_NEW + "/web-hash") +
+            " 2>/dev/null; " +
+            "chmod 0600 " + q(HIDE_DATA_NEW + "/web-hash") + " 2>/dev/null; " +
+            // 旧路径也写一份，兼容还没升级的二进制
+            "printf '%s' " + q(hash) + " > " + q("/data/adb/XhDZ__/web-hash") +
+            " 2>/dev/null")
+
+        "网页卡密已绑定"
+    }
+
     /** 隐身模块是否已装。 */
     fun isHideModuleInstalled(): Boolean = runCatching {
         hideModDir().isNotBlank()
