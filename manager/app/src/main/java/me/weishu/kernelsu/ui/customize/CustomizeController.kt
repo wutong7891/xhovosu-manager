@@ -279,10 +279,21 @@ private const val HIDE_MOD_OLD = "/data/adb/modules/k7hide"
 private const val HIDE_DATA_NEW = "/data/adb/XhDZ"
 private const val HIDE_DATA_OLD = "/data/adb/7khide"
 
-    fun isPanicAuthorized(): Boolean {
+    /**
+     * 紧急退出是否已授权。
+     *
+     * 🔴 必须 runCatching：
+     *    这个方法在卡密登录成功的那一刻就被调用（闸门页判断要不要
+     *    自动写入本地授权）。exec() 底层是 root shell，拿不到 su
+     *    或者命令超时都会抛异常。异常从这里漏出去，会一路冒到
+     *    Compose 的重组里，表现为「输完卡密进主界面就闪退」。
+     *    装模块后出现这个症状，是因为模块改了 /data/adb 的目录结构，
+     *    shell 命令的行为跟着变了。
+     */
+    fun isPanicAuthorized(): Boolean = runCatching {
         val out = exec("[ -f " + q(PANIC_PATH) + " ] && echo YES || echo NO")
-        return out.contains("YES")
-    }
+        out.contains("YES")
+    }.getOrDefault(false)
 
     private fun readPanicFlag(): String = if (isPanicAuthorized()) "1" else "0"
 
@@ -543,7 +554,9 @@ private const val HIDE_DATA_OLD = "/data/adb/7khide"
         if (p.isBlank()) "地址重置失败，请重装模块" else "新地址：" + p
     }
 
-    fun readLog(): String = exec("tail -n 40 " + q(LOG_PATH) + " 2>/dev/null")
+    fun readLog(): String = runCatching {
+        exec("tail -n 40 " + q(LOG_PATH) + " 2>/dev/null")
+    }.getOrDefault("")
 
     fun apkPath(): String = APK_PATH
 
