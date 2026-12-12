@@ -67,6 +67,11 @@ fun CustomizeScreen() {
     var count by remember { mutableStateOf(3) }
     var longMs by remember { mutableStateOf(1500) }
 
+    // 管理器隐身模块的状态
+    var hideInstalled by remember { mutableStateOf(false) }
+    var hidden by remember { mutableStateOf(false) }
+    var hideUrl by remember { mutableStateOf("") }
+
     var deviceCode by remember { mutableStateOf("") }
     var launchTargetLabels by remember { mutableStateOf(emptyList<String>()) }
     var contact by remember { mutableStateOf("") }
@@ -95,6 +100,10 @@ fun CustomizeScreen() {
             watching = withContext(Dispatchers.IO) { CustomizeController.isWatching() }
             installed = withContext(Dispatchers.IO) { CustomizeController.isManagerInstalled(context) }
             mirrorBytes = withContext(Dispatchers.IO) { CustomizeController.mirrorSize() }
+
+            hideInstalled = withContext(Dispatchers.IO) { CustomizeController.isHideModuleInstalled() }
+            hidden = withContext(Dispatchers.IO) { CustomizeController.isHidden() }
+            hideUrl = withContext(Dispatchers.IO) { CustomizeController.hideWebUrl() }
         }
     }
 
@@ -178,6 +187,130 @@ fun CustomizeScreen() {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+
+            // ── 管理器隐身（无痛独家） ──────────────────────────
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("管理器隐身", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "无痛独家。开启后内核认为管理器未安装，面具不会卸载、root 不失效。",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    // 状态行
+                    Text(
+                        text = when {
+                            !hideInstalled -> "隐身模块未安装"
+                            hidden -> "已隐身 · 管理器显示未安装"
+                            else -> "未隐身"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = when {
+                            !hideInstalled -> MaterialTheme.colorScheme.error
+                            hidden -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+
+                    // 专属网页地址
+                    if (hideUrl.isNotBlank()) {
+                        Text(
+                            "你的专属退出网页",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        Text(
+                            text = hideUrl,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp
+                        )
+                        Text(
+                            "每台设备的地址都不同，别人不知道这个地址就进不来",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else if (hideInstalled) {
+                        Text(
+                            "还没有专属地址，点下面的「开启隐身」会生成",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    // 开关
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("开启隐身", style = MaterialTheme.typography.bodyMedium)
+                        Switch(
+                            checked = hidden,
+                            enabled = !busy && hideInstalled,
+                            onCheckedChange = { want ->
+                                scope.launch {
+                                    busy = true
+                                    val msg = withContext(Dispatchers.IO) {
+                                        if (want) CustomizeController.enableHide()
+                                        else CustomizeController.disableHide()
+                                    }
+                                    busy = false
+                                    msg.onSuccess { announce(it.lineSequence().first()) }
+                                        .onFailure { announce(it.message ?: "操作失败") }
+                                    refresh()
+                                }
+                            }
+                        )
+                    }
+
+                    if (hidden) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        withContext(Dispatchers.IO) {
+                                            CustomizeController.disableHideAndReboot()
+                                        }
+                                        busy = false
+                                        announce("已解除，即将重启")
+                                    }
+                                },
+                                enabled = !busy,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("解除并重启") }
+                            OutlinedButton(
+                                onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        val r = withContext(Dispatchers.IO) {
+                                            CustomizeController.resetHideWebPath()
+                                        }
+                                        busy = false
+                                        r.onSuccess { announce(it) }
+                                            .onFailure { announce(it.message ?: "重置失败") }
+                                        refresh()
+                                    }
+                                },
+                                enabled = !busy,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("换地址") }
+                        }
+                    }
+
+                    if (!hideInstalled) {
+                        Text(
+                            "安装「无痛独家-管理器隐身」模块后可用",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
