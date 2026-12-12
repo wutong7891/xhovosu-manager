@@ -418,7 +418,6 @@ private fun WarningCard(
     }
 }
 
-@Composable
 
 /**
  * 首页三格状态条。
