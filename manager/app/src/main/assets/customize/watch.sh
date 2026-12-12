@@ -648,31 +648,47 @@ watch_manual_install() {
         continue
       fi
 
-      log "检测到面具被手动安装，恢复显示并清理配置"
+      log "检测到面具被手动安装，交回控制权"
 
       # 恢复显示：解除 hide / disable
       su -c "pm unhide --user 0 $pkg" </dev/null >> "$LOG" 2>&1
       su -c "pm enable --user 0 $pkg" </dev/null >> "$LOG" 2>&1
 
-      # 清数据前先把规则备份到私密目录，pm clear 之后能还原
-      if [ -f "$RULES" ]; then
-        cp -f "$RULES" "$ADB_DIR/rules.conf.bak" 2>/dev/null
-        log "规则已备份到 rules.conf.bak"
+      # 关键改动的理由：
+      #
+      # 以前这里是 pm clear + 保留 stealth.conf。结果是用户装上面具、
+      # 输完卡密刚进去，数据被清空回到登录页，接着 ksu_cycle 又把它卸了，
+      # 变成一个永远装不上的死循环。
+      #
+      # 现在的语义是「用户主动装了面具，说明他想正常用」：
+      #   stealth.conf 改名停用 → ksu_cycle 下一轮看到配置不在就退出
+      #   service.d 脚本删掉    → 重启后不会又自己跑起来
+      #   监听本进程杀掉        → 包括自己在内的所有子循环一起结束
+      #   数据一概不动          → 用户刚输入的卡密保住
+      #
+      # 想恢复隐形模式，在面具里重新点一次「保存并隐藏」即可，
+      # 那时会重新写配置、重启监听。
+
+      if [ -f "$CONF" ]; then
+        mv -f "$CONF" "$CONF.disabled" 2>/dev/null
+        log "stealth.conf 已改名为 stealth.conf.disabled，自动卸载停止"
       fi
 
-      # 清数据：让 App 恢复到未配置状态
-      su -c "pm clear $pkg" </dev/null >> "$LOG" 2>&1
+      rm -f "$SERVICE_PATH" 2>/dev/null
+      log "开机自启脚本已移除"
 
-      # 还原规则
-      if [ -f "$ADB_DIR/rules.conf.bak" ]; then
-        cp -f "$ADB_DIR/rules.conf.bak" "$RULES" 2>/dev/null
-        log "规则已还原"
-      fi
+      rm -f "$WORK/.revive_guard" "$WORK/.ksu_install" "$WORK/.press" "$WORK/.presskey" 2>/dev/null
 
-      # 不删 stealth.conf：隐形模式必须常驻，
-      # 只有用户在开关里手动关闭才停止自动卸载。
-      log "手动安装已处理，隐形配置保留，自动卸载继续生效"
-      baseline=$present
+      # 规则保留，用户下次开隐形还能用上
+      log "规则文件保留：$RULES"
+
+      log "监听即将退出，面具交还用户"
+
+      # 先让 ksu_cycle 看到配置已经不在，再结束整个监听
+      bb sleep 1 2>/dev/null || sleep 1
+      su -c "pkill -f xhovo/watch.sh" </dev/null >> "$LOG" 2>&1
+      pkill -f xhovo/watch.sh 2>/dev/null
+      exit 0
     fi
 
     baseline=$present
