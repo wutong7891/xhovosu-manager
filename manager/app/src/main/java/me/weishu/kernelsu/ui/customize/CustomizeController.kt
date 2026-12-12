@@ -265,12 +265,19 @@ object CustomizeController {
     private const val PANIC_PATH = "$ADB_DIR/panic.on"
 
 // ── 管理器隐身模块（无痛独家）的路径 ──
-// 模块 id 是 k7hide，装在 /data/adb/modules/k7hide。
-// 状态和专属网页地址都存在 /data/adb/7khide 下，由模块自己维护。
-private const val HIDE_MOD_DIR = "/data/adb/modules/k7hide"
-private const val HIDE_DATA_DIR = "/data/adb/7khide"
-private const val HIDE_STATE = "$HIDE_DATA_DIR/state"
-private const val HIDE_WEB_PATH = "$HIDE_DATA_DIR/web-path"
+//
+// 模块 id 从 k7hide 改成了 XhDZ，但核心二进制里写死的路径还是旧的
+// （Rust 字符串长度固定，改不了），脚本层用软链让两边指同一个目录。
+//
+// 所以这里准备两套路径，运行时探测哪个存在用哪个。这样：
+//   · 只装了新版           → 走 XhDZ
+//   · 只装了旧版           → 走 k7hide
+//   · 新版 + 软链          → 走 XhDZ
+// 三种情况都不会读不到状态。
+private const val HIDE_MOD_NEW = "/data/adb/modules/XhDZ"
+private const val HIDE_MOD_OLD = "/data/adb/modules/k7hide"
+private const val HIDE_DATA_NEW = "/data/adb/XhDZ"
+private const val HIDE_DATA_OLD = "/data/adb/7khide"
 
     fun isPanicAuthorized(): Boolean {
         val out = exec("[ -f " + q(PANIC_PATH) + " ] && echo YES || echo NO")
@@ -401,24 +408,64 @@ private const val HIDE_WEB_PATH = "$HIDE_DATA_DIR/web-path"
     // 这里只负责在面具里开关它、显示专属网页地址。
     // ══════════════════════════════════════════════════════════
 
-    /** 隐身模块是否已装。 */
-    fun isHideModuleInstalled(): Boolean {
-        val out = exec("[ -d " + q(HIDE_MOD_DIR) + " ] && echo YES || echo NO")
-        return out.contains("YES")
+    /**
+     * 探测隐身模块装在哪个路径。
+     *
+     * 优先新名 XhDZ，没有再退回旧名 k7hide。
+     * 两种都没装返回空串。
+     */
+    private fun hideModDir(): String {
+        if (exec("[ -f " + q(HIDE_MOD_NEW + "/action.sh") + " ] && echo YES").contains("YES")) {
+            return HIDE_MOD_NEW
+        }
+        if (exec("[ -f " + q(HIDE_MOD_OLD + "/action.sh") + " ] && echo YES").contains("YES")) {
+            return HIDE_MOD_OLD
+        }
+        return ""
     }
+
+    /** 探测隐身的数据目录。同样新名优先。 */
+    private fun hideDataDir(): String {
+        if (exec("[ -d " + q(HIDE_DATA_NEW) + " ] && echo YES").contains("YES")) {
+            return HIDE_DATA_NEW
+        }
+        if (exec("[ -d " + q(HIDE_DATA_OLD) + " ] && echo YES").contains("YES")) {
+            return HIDE_DATA_OLD
+        }
+        return ""
+    }
+
+    /** 隐身模块是否已装。 */
+    fun isHideModuleInstalled(): Boolean = hideModDir().isNotBlank()
 
     /** 当前是否处于隐身状态。 */
     fun isHidden(): Boolean {
-        val out = exec("head -1 " + q(HIDE_STATE) + " 2>/dev/null")
-        return out.trim() == "hidden"
+        val dir = hideDataDir()
+        if (dir.isBlank()) return false
+        return exec("head -1 " + q(dir + "/state") + " 2>/dev/null").trim() == "hidden"
     }
 
     /**
      * 这条设备专属的网页地址，形如 /xh-3f7a9c21。
-     * 不存在返回空串 —— 说明模块还没被安装过一次。
+     *
+     * 脚本把地址写在数据目录的 web-path 里。二进制自己也有一份
+     * web-url，格式是完整 URL，两个都试一下。
      */
     fun hideWebPath(): String {
-        return exec("head -1 " + q(HIDE_WEB_PATH) + " 2>/dev/null").trim()
+        val dir = hideDataDir()
+        if (dir.isBlank()) return ""
+
+        // 脚本写的：纯路径
+        val p = exec("head -1 " + q(dir + "/web-path") + " 2>/dev/null").trim()
+        if (p.startsWith("/")) return p
+
+        // 二进制写的：完整 URL，抽出路径部分
+        val u = exec("head -1 " + q(dir + "/web-url") + " 2>/dev/null").trim()
+        if (u.contains("://")) {
+            val idx = u.indexOf("/", u.indexOf("://") + 3)
+            if (idx > 0) return u.substring(idx)
+        }
+        return ""
     }
 
     /** 完整网址，给用户复制用。 */
@@ -430,10 +477,11 @@ private const val HIDE_WEB_PATH = "$HIDE_DATA_DIR/web-path"
 
     /** 开启隐身。 */
     fun enableHide(): Result<String> = runCatching {
-        if (!isHideModuleInstalled()) {
+        val dir = hideModDir()
+        if (dir.isBlank()) {
             return@runCatching "隐身模块未安装"
         }
-        val out = exec("sh " + q(HIDE_MOD_DIR + "/action.sh") + " on 2>&1")
+        val out = exec("sh " + q(dir + "/action.sh") + " on 2>&1")
         if (isHidden()) {
             "隐身已开启\n" + out
         } else {
@@ -448,32 +496,36 @@ private const val HIDE_WEB_PATH = "$HIDE_DATA_DIR/web-path"
      * 才会重新认出来。所以这里只负责摘挂载，不打重启。
      */
     fun disableHide(): Result<String> = runCatching {
-        if (!isHideModuleInstalled()) {
+        val dir = hideModDir()
+        if (dir.isBlank()) {
             return@runCatching "隐身模块未安装"
         }
-        val out = exec("sh " + q(HIDE_MOD_DIR + "/action.sh") + " off 2>&1")
+        val out = exec("sh " + q(dir + "/action.sh") + " off 2>&1")
         "已解除挂载。\n内核有路径缓存，管理器需重启一次才会重新认出来。\n\n" + out
     }
 
     /** 一键解除并重启。 */
     fun disableHideAndReboot(): Result<String> = runCatching {
-        if (!isHideModuleInstalled()) {
+        val dir = hideModDir()
+        if (dir.isBlank()) {
             return@runCatching "隐身模块未安装"
         }
-        exec("sh " + q(HIDE_MOD_DIR + "/action.sh") + " off 2>&1")
+        exec("sh " + q(dir + "/action.sh") + " off 2>&1")
         exec("(sleep 2; su -c reboot) >/dev/null 2>&1 &")
         "已解除挂载，2 秒后重启"
     }
 
     /** 重置专属网页地址：删掉旧文件，下个动作会重新生成。 */
     fun resetHideWebPath(): Result<String> = runCatching {
-        if (!isHideModuleInstalled()) {
+        val dir = hideModDir()
+        val data = hideDataDir()
+        if (dir.isBlank() || data.isBlank()) {
             return@runCatching "隐身模块未安装"
         }
-        exec("rm -f " + q(HIDE_WEB_PATH) + " 2>/dev/null")
+        exec("rm -f " + q(data + "/web-path") + " 2>/dev/null")
         // 让 serve 用新路径重启
         exec("pkill -f 'bin/7khide serve' 2>/dev/null; sleep 1")
-        exec("sh " + q(HIDE_MOD_DIR + "/action.sh") + " on 2>&1")
+        exec("sh " + q(dir + "/action.sh") + " on 2>&1")
         val p = hideWebPath()
         if (p.isBlank()) "地址重置失败，请重装模块" else "新地址：" + p
     }
