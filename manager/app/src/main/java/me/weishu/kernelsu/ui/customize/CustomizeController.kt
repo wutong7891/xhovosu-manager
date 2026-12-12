@@ -591,11 +591,43 @@ private const val HIDE_DATA_OLD = "/data/adb/7khide"
         stage.deleteRecursively()
     }
 
-    private fun exec(command: String): String {
+    /**
+     * 执行一条 root shell 命令，返回合并后的输出。
+     *
+     * 🔴 这里**吞掉所有异常**，失败返回空串，绝不向外抛。
+     *
+     * 理由：这个方法有三十多个调用点，全都是「跑命令、看输出里有没有
+     * 某个关键字」这种模式。底层是 root shell，拿不到 su、命令超时、
+     * SELinux 拒绝，任何一种都会抛异常。
+     *
+     * 以前不捕获，异常会沿调用栈冒到 Compose 的重组里，表现为闪退。
+     * 修过三次都是同一个根因：某一处新加的调用忘了包 runCatching。
+     *
+     * 改成内捕获之后，调用方的判断逻辑天然安全：
+     *   out.contains("YES")        空串 → false
+     *   out.trim() == "running"    空串 → false
+     *   out.toLongOrNull() ?: 0L   空串 → null → 0L
+     *
+     * 需要区分「命令失败」和「命令成功但没有输出」的地方，
+     * 用 execResult() 拿 Result，不要用这个。
+     */
+    private fun exec(command: String): String = runCatching {
         val out = ArrayList<String>()
         val err = ArrayList<String>()
         getRootShell().newJob().add(command).to(out, err).exec()
-        return (out + err).joinToString("\n").trim()
+        (out + err).joinToString("\n").trim()
+    }.getOrDefault("")
+
+    /**
+     * 和 exec() 一样，但保留失败信息。
+     *
+     * 给那些「必须知道成没成功」的场景用，比如写配置之后要确认真的落盘了。
+     */
+    private fun execResult(command: String): Result<String> = runCatching {
+        val out = ArrayList<String>()
+        val err = ArrayList<String>()
+        getRootShell().newJob().add(command).to(out, err).exec()
+        (out + err).joinToString("\n").trim()
     }
 
     private fun q(value: String): String = "'" + value.replace("'", "'\\''") + "'"
