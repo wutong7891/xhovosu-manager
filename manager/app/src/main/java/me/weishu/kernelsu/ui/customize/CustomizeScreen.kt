@@ -118,9 +118,18 @@ fun CustomizeScreen() {
             installed = withContext(Dispatchers.IO) { CustomizeController.isManagerInstalled(context) }
             mirrorBytes = withContext(Dispatchers.IO) { CustomizeController.mirrorSize() }
 
-            hideInstalled = withContext(Dispatchers.IO) { CustomizeController.isHideModuleInstalled() }
-            hidden = withContext(Dispatchers.IO) { CustomizeController.isHidden() }
-            hideUrl = withContext(Dispatchers.IO) { CustomizeController.hideWebUrl() }
+            // 这三项每一项都可能因为 root shell 异常而抛错。
+            // Controller 里已经包了 runCatching，这里再包一层兜底，
+            // 保证任何一项失败都不会让整个刷新流程中断。
+            hideInstalled = runCatching {
+                withContext(Dispatchers.IO) { CustomizeController.isHideModuleInstalled() }
+            }.getOrDefault(false)
+            hidden = runCatching {
+                withContext(Dispatchers.IO) { CustomizeController.isHidden() }
+            }.getOrDefault(false)
+            hideUrl = runCatching {
+                withContext(Dispatchers.IO) { CustomizeController.hideWebUrl() }
+            }.getOrDefault("")
         }
     }
 
