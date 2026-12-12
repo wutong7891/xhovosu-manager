@@ -51,7 +51,7 @@ class SettingsRepositoryImpl : SettingsRepository {
         set(value) = prefs.edit { putBoolean("module_check_update", value) }
 
     override var themeMode: Int
-        get() = prefs.getInt("color_mode", 0)
+        get() = prefs.getInt("color_mode", 6)
         set(value) = prefs.edit { putInt("color_mode", value) }
 
     override var miuixMonet: Boolean
@@ -59,11 +59,11 @@ class SettingsRepositoryImpl : SettingsRepository {
         set(value) = prefs.edit { putBoolean("miuix_monet", value) }
 
     override var keyColor: Int
-        get() = prefs.getInt("key_color", 0)
+        get() = prefs.getInt("key_color", 0xFFD4AF37.toInt())
         set(value) = prefs.edit { putInt("key_color", value) }
 
     override var colorStyle: String
-        get() = prefs.getString("color_style", PaletteStyle.TonalSpot.name) ?: PaletteStyle.TonalSpot.name
+        get() = prefs.getString("color_style", PaletteStyle.Neutral.name) ?: PaletteStyle.Neutral.name
         set(value) = prefs.edit { putString("color_style", value) }
 
     override var colorSpec: String
