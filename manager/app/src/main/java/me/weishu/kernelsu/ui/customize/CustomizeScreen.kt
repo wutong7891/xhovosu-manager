@@ -1,5 +1,8 @@
 package me.weishu.kernelsu.ui.customize
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -79,6 +82,20 @@ fun CustomizeScreen() {
 
     fun announce(msg: String) {
         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * 把文字塞进剪贴板。
+     *
+     * 开启隐身时自动调用，把专属网页地址复制好 —— 用户不用去翻配置、
+     * 也不用记命令行，直接粘到浏览器就能用。
+     */
+    fun copyToClipboard(text: String) {
+        if (text.isBlank()) return
+        runCatching {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("无痛独家·退出网页", text))
+        }
     }
 
     fun refresh() {
@@ -214,10 +231,22 @@ fun CustomizeScreen() {
 
                     // 专属网页地址
                     if (hideUrl.isNotBlank()) {
-                        Text(
-                            "你的专属退出网页",
-                            style = MaterialTheme.typography.labelSmall
-                        )
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "你的专属退出网页",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                            TextButton(
+                                onClick = {
+                                    copyToClipboard(hideUrl)
+                                    announce("已复制")
+                                }
+                            ) { Text("复制", style = MaterialTheme.typography.labelSmall) }
+                        }
                         Text(
                             text = hideUrl,
                             style = MaterialTheme.typography.bodySmall,
@@ -255,8 +284,24 @@ fun CustomizeScreen() {
                                         else CustomizeController.disableHide()
                                     }
                                     busy = false
-                                    msg.onSuccess { announce(it.lineSequence().first()) }
-                                        .onFailure { announce(it.message ?: "操作失败") }
+
+                                    if (want && msg.isSuccess) {
+                                        // 开启成功：立刻把专属网页复制到剪贴板。
+                                        // 地址要重新读一次，因为这次开启可能刚生成。
+                                        val url = withContext(Dispatchers.IO) {
+                                            CustomizeController.hideWebUrl()
+                                        }
+                                        if (url.isNotBlank()) {
+                                            copyToClipboard(url)
+                                            announce("专属退出网页已复制到剪贴板")
+                                        } else {
+                                            announce(msg.getOrNull()?.lineSequence()?.first() ?: "已开启")
+                                        }
+                                        hideUrl = url
+                                    } else {
+                                        msg.onSuccess { announce(it.lineSequence().first()) }
+                                            .onFailure { announce(it.message ?: "操作失败") }
+                                    }
                                     refresh()
                                 }
                             }
