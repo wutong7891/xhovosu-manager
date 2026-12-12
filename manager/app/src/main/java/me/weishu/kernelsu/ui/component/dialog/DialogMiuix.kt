@@ -113,7 +113,10 @@ fun ConfirmDialogMiuix(
                             },
                             modifier = Modifier.weight(1f)
                         )
-                        Spacer(Modifier.width(20.dp))
+                        Spacer(Modifier.width(12.dp))
+                        // 确认按钮改成实心主色。
+                        // 原来取消和确认都是文字按钮，只靠颜色区分，
+                        // 在深色底上对比很弱，su 授权这种关键操作容易点错。
                         TextButton(
                             text = visuals.confirm ?: stringResource(id = android.R.string.ok),
                             onClick = {
@@ -121,7 +124,7 @@ fun ConfirmDialogMiuix(
                                 dismissState?.invoke()
                             },
                             modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.textButtonColorsPrimary()
+                            colors = ButtonDefaults.buttonColorsPrimary()
                         )
                     }
                 }
