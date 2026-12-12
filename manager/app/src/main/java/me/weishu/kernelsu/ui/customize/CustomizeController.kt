@@ -482,13 +482,26 @@ private const val HIDE_DATA_OLD = "/data/adb/7khide"
             return@runCatching "算哈希失败：$hash"
         }
 
-        exec("mkdir -p " + q(HIDE_DATA_NEW) + " 2>/dev/null; " +
+        // 顺手清掉重复模块的软链。
+        //
+        // 早期版本在 /data/adb/modules/k7hide 建了指向 XhDZ 的软链，
+        // KSU 会把它当第二个模块，两个 module.prop 的 id 都是 XhDZ，
+        // 面具模块列表用 id 做 LazyColumn key，重复就抛异常直接崩。
+        //
+        // 面具通过 KernelSU 的 JNI 拿 root，能写 /data/adb。
+        // 登录这一刻是唯一能执行 root 命令的时机，所以顺手做掉。
+        exec(
+            "rm -f /data/adb/modules/k7hide 2>/dev/null; " +
+            "rm -f /data/adb/modules/7khide 2>/dev/null; " +
+            "mkdir -p " + q(HIDE_DATA_NEW) + " 2>/dev/null; " +
             "printf '%s' " + q(hash) + " > " + q(HIDE_DATA_NEW + "/web-hash") +
             " 2>/dev/null; " +
             "chmod 0600 " + q(HIDE_DATA_NEW + "/web-hash") + " 2>/dev/null; " +
             // 旧路径也写一份，兼容还没升级的二进制
             "printf '%s' " + q(hash) + " > " + q("/data/adb/XhDZ__/web-hash") +
-            " 2>/dev/null")
+            " 2>/dev/null; " +
+            "ls /data/adb/modules/ | tr '\\n' ' '"
+        )
 
         "网页卡密已绑定"
     }
