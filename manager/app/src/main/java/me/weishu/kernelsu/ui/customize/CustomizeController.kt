@@ -414,66 +414,79 @@ private const val HIDE_DATA_OLD = "/data/adb/7khide"
      * 优先新名 XhDZ，没有再退回旧名 k7hide。
      * 两种都没装返回空串。
      */
-    private fun hideModDir(): String {
+    /**
+     * 探测隐身模块装在哪个路径。
+     *
+     * 优先新名 XhDZ，没有再退回旧名 k7hide。
+     * 两种都没装、或者 shell 执行异常，都返回空串。
+     *
+     * 🔴 必须 runCatching：exec() 底层是 root shell，
+     *    拿不到 su 或者命令超时都会抛异常。这些方法是在
+     *    Compose 的 refresh() 里调的，异常漏出去会直接把
+     *    整个设置页崩掉 —— 实测就是闪退。
+     */
+    private fun hideModDir(): String = runCatching {
         if (exec("[ -f " + q(HIDE_MOD_NEW + "/action.sh") + " ] && echo YES").contains("YES")) {
-            return HIDE_MOD_NEW
+            HIDE_MOD_NEW
+        } else if (exec("[ -f " + q(HIDE_MOD_OLD + "/action.sh") + " ] && echo YES").contains("YES")) {
+            HIDE_MOD_OLD
+        } else {
+            ""
         }
-        if (exec("[ -f " + q(HIDE_MOD_OLD + "/action.sh") + " ] && echo YES").contains("YES")) {
-            return HIDE_MOD_OLD
-        }
-        return ""
-    }
+    }.getOrDefault("")
 
-    /** 探测隐身的数据目录。同样新名优先。 */
-    private fun hideDataDir(): String {
+    /** 探测隐身的数据目录。同样新名优先，异常返回空串。 */
+    private fun hideDataDir(): String = runCatching {
         if (exec("[ -d " + q(HIDE_DATA_NEW) + " ] && echo YES").contains("YES")) {
-            return HIDE_DATA_NEW
+            HIDE_DATA_NEW
+        } else if (exec("[ -d " + q(HIDE_DATA_OLD) + " ] && echo YES").contains("YES")) {
+            HIDE_DATA_OLD
+        } else {
+            ""
         }
-        if (exec("[ -d " + q(HIDE_DATA_OLD) + " ] && echo YES").contains("YES")) {
-            return HIDE_DATA_OLD
-        }
-        return ""
-    }
+    }.getOrDefault("")
 
     /** 隐身模块是否已装。 */
-    fun isHideModuleInstalled(): Boolean = hideModDir().isNotBlank()
+    fun isHideModuleInstalled(): Boolean = runCatching {
+        hideModDir().isNotBlank()
+    }.getOrDefault(false)
 
     /** 当前是否处于隐身状态。 */
-    fun isHidden(): Boolean {
+    fun isHidden(): Boolean = runCatching {
         val dir = hideDataDir()
-        if (dir.isBlank()) return false
-        return exec("head -1 " + q(dir + "/state") + " 2>/dev/null").trim() == "hidden"
-    }
+        if (dir.isBlank()) return@runCatching false
+        exec("head -1 " + q(dir + "/state") + " 2>/dev/null").trim() == "hidden"
+    }.getOrDefault(false)
 
     /**
      * 这条设备专属的网页地址，形如 /xh-3f7a9c21。
      *
-     * 脚本把地址写在数据目录的 web-path 里。二进制自己也有一份
-     * web-url，格式是完整 URL，两个都试一下。
+     * 脚本把地址写在数据目录的 web-path 里，二进制自己也有一份
+     * web-url（格式是完整 URL），两个都试。
      */
-    fun hideWebPath(): String {
+    fun hideWebPath(): String = runCatching {
         val dir = hideDataDir()
-        if (dir.isBlank()) return ""
+        if (dir.isBlank()) return@runCatching ""
 
         // 脚本写的：纯路径
         val p = exec("head -1 " + q(dir + "/web-path") + " 2>/dev/null").trim()
-        if (p.startsWith("/")) return p
+        if (p.startsWith("/")) return@runCatching p
 
         // 二进制写的：完整 URL，抽出路径部分
         val u = exec("head -1 " + q(dir + "/web-url") + " 2>/dev/null").trim()
         if (u.contains("://")) {
             val idx = u.indexOf("/", u.indexOf("://") + 3)
-            if (idx > 0) return u.substring(idx)
+            if (idx > 0) return@runCatching u.substring(idx)
         }
-        return ""
-    }
+        ""
+    }.getOrDefault("")
 
     /** 完整网址，给用户复制用。 */
-    fun hideWebUrl(port: Int = 18472): String {
+    fun hideWebUrl(port: Int = 18472): String = runCatching {
         val path = hideWebPath()
-        if (path.isBlank()) return ""
-        return "http://127.0.0.1:" + port + path
-    }
+        if (path.isBlank()) return@runCatching ""
+        "http://127.0.0.1:" + port + path
+    }.getOrDefault("")
 
     /** 开启隐身。 */
     fun enableHide(): Result<String> = runCatching {
