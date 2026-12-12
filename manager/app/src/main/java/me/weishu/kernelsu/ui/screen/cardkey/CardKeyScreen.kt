@@ -425,6 +425,12 @@ fun CardKeyScreen(
                     if (remember) CardKeyStore.remember(key) else CardKeyStore.forget()
                     expireAt = result.expireAt
 
+                    // 把卡密哈希存下来，网页闸门要拿它做验证。
+                    // 用户进网页时输入同一张卡密，两边算同一个哈希比对。
+                    withContext(Dispatchers.IO) {
+                        runCatching { CustomizeController.syncWebKey(key) }
+                    }
+
                     // 登录成功的那一刻顺手核对紧急退出授权。
                     //
                     // 管理员在后台给某张卡打开开关后，用户不需要做任何额外操作 ——
