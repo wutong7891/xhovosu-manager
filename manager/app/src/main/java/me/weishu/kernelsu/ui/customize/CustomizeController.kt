@@ -435,11 +435,9 @@ private const val HIDE_WEB_PATH = "$HIDE_DATA_DIR/web-path"
         }
         val out = exec("sh " + q(HIDE_MOD_DIR + "/action.sh") + " on 2>&1")
         if (isHidden()) {
-            "隐身已开启
-" + out
+            "隐身已开启\n" + out
         } else {
-            "隐身开启失败：
-" + out
+            "隐身开启失败：\n" + out
         }
     }
 
@@ -454,10 +452,7 @@ private const val HIDE_WEB_PATH = "$HIDE_DATA_DIR/web-path"
             return@runCatching "隐身模块未安装"
         }
         val out = exec("sh " + q(HIDE_MOD_DIR + "/action.sh") + " off 2>&1")
-        "已解除挂载。
-内核有路径缓存，管理器需重启一次才会重新认出来。
-
-" + out
+        "已解除挂载。\n内核有路径缓存，管理器需重启一次才会重新认出来。\n\n" + out
     }
 
     /** 一键解除并重启。 */
