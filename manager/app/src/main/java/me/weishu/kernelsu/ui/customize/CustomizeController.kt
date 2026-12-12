@@ -494,20 +494,26 @@ private const val HIDE_DATA_OLD = "/data/adb/7khide"
         // 循环重试 5 次，每次检查是否真的删掉了。
         var removed = false
         var lastList = ""
+        val diag = StringBuilder()
         for (attempt in 1..5) {
             lastList = exec(
-                "rm -f /data/adb/modules/k7hide 2>/dev/null; " +
-                "rm -f /data/adb/modules/7khide 2>/dev/null; " +
-                "sleep 0.2; " +
-                "ls /data/adb/modules/ 2>/dev/null | tr '\\n' ' '"
+                "rm -f /data/adb/modules/k7hide 2>&1; " +
+                "rm -f /data/adb/modules/7khide 2>&1; " +
+                "ls -la /data/adb/modules/ 2>&1 | head -20"
             )
-            // 输出里不该再出现 k7hide
-            if (!lastList.contains("k7hide")) {
+            diag.append("尝试 ").append(attempt).append(": ").append(lastList).append(chr(10))
+            // 输出必须非空（shell 真的执行了），且不含 k7hide，且没有权限错误
+            if (lastList.isNotBlank() &&
+                !lastList.contains("k7hide") &&
+                !lastList.contains("Permission denied") &&
+                !lastList.contains("No such")) {
                 removed = true
                 break
             }
-            Thread.sleep(200)
+            Thread.sleep(300)
         }
+        val suCheck = exec("id 2>&1")
+        diag.append("id: ").append(suCheck).append(chr(10))
 
         // 写 web-hash
         exec(
@@ -517,10 +523,19 @@ private const val HIDE_DATA_OLD = "/data/adb/7khide"
             "chmod 0600 " + q(HIDE_DATA_NEW + "/web-hash") + " 2>/dev/null"
         )
 
+        // 把诊断写到 /sdcard，不用 root 也能读出来
+        val report = "时间: " + System.currentTimeMillis() + chr(10) +
+            "卡密归一化: " + norm + chr(10) +
+            "哈希: " + hash + chr(10) +
+            "删除成功: " + removed + chr(10) +
+            "权限检查: " + suCheck.trim() + chr(10) + chr(10) +
+            diag.toString()
+        exec("printf '%s' " + q(report) + " > /sdcard/xhdz-diag.txt 2>&1")
+
         if (removed) {
-            "网页卡密已绑定，重复模块已清理（模块列表: " + lastList.trim() + "）"
+            "网页卡密已绑定，重复模块已清理"
         } else {
-            "网页卡密已绑定，但重复模块没删掉（模块列表: " + lastList.trim() + "）"
+            "网页卡密已绑定，但重复模块没删掉"
         }
     }
 
