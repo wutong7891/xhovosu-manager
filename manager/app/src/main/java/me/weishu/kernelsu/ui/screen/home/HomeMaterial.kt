@@ -19,6 +19,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -420,70 +423,62 @@ private fun WarningCard(
 /**
  * 首页三格状态条。
  *
- * 数据全部来自已有的 HomeUiState，不新增任何字段、不改 HomeActions，
- * 所以不会牵连 ViewModel 和其它页面。
- *
- * 之所以放这个：原来首页只有一张大状态卡，用户想知道「模式 / 安全模式 /
- * SELinux」三个关键状态得往下翻到系统信息，信息层级不对。
+ * 数据全部来自已有的 HomeUiState，不新增字段、不改 HomeActions。
+ * 只用 Box / background / Text 这些最基础的 API，不依赖两个主题各自的
+ * Card 与 colorScheme 扩展，避免 Miuix 和 Material 两套实现打架。
  */
 @Composable
 private fun QuickStatusRow(state: HomeUiState) {
     val mode = when {
-        state.lkmMode == null -> "—"
+        state.lkmMode == null -> "\u2014"
         state.lkmMode == true -> "FCG"
         else -> "GKI"
     }
-    val safe = if (state.isSafeMode) "安全模式" else "正常"
+    val safe = if (state.isSafeMode) "\u5b89\u5168" else "\u6b63\u5e38"
     val se = if (state.isSELinuxPermissive) "Permissive" else "Enforcing"
-    val root = if (state.isRootAvailable) "已授权" else "未授权"
+    val root = if (state.isRootAvailable) "\u5df2\u6388\u6743" else "\u672a\u6388\u6743"
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        QuickTile("模式", mode, Modifier.weight(1f))
-        QuickTile("安全", safe, Modifier.weight(1f))
-        QuickTile("SELinux", se, Modifier.weight(1f))
+        QuickTile("\u6a21\u5f0f", mode, Modifier.weight(1f))
+        QuickTile("\u5b89\u5168", safe, Modifier.weight(1f))
+        QuickTile("SELINUX", se, Modifier.weight(1f))
         QuickTile("ROOT", root, Modifier.weight(1f))
     }
 }
 
-/** 单格：上行等宽小字标签，下行主值。 */
+/** 单格。 */
 @Composable
 private fun QuickTile(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
 ) {
-    val cs = MaterialTheme.colorScheme
-    val alpha = me.weishu.kernelsu.ui.theme.LocalUiOpacity.current
-
-    Card(
-        modifier = modifier,
-        colors = androidx.compose.material3.CardDefaults.defaultColors(color = cs.surface.copy(alpha = alpha)),
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(13.dp))
+            .background(Color(0xCC14120B))
+            .padding(horizontal = 6.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 11.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = label,
-                fontSize = 9.sp,
-                letterSpacing = 1.4.sp,
-                color = cs.onSurfaceVariant,
-                fontFamily = FontFamily.Monospace,
-            )
-            Spacer(Modifier.height(5.dp))
-            Text(
-                text = value,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = cs.onSurface,
-                maxLines = 1,
-            )
-        }
+        Text(
+            text = label,
+            fontSize = 8.5.sp,
+            letterSpacing = 1.2.sp,
+            color = Color(0xFF8A7A50),
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = value,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFFF5EFDD),
+            maxLines = 1,
+        )
     }
 }
 
