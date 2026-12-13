@@ -44,7 +44,23 @@ class ModuleRepositoryImpl : ModuleRepository {
                         webUiIconPath = obj.optString("webuiIcon").takeIf { it.isNotBlank() },
                         preinit = obj.optString("preinit")
                     )
-                }.toList()
+                }
+                // 🔴 在这里去重，因为这是数据的最终来源。
+                //
+                // listModules() 返回的 JSON 来自 KernelSU 内核侧扫描
+                // /data/adb/modules 的结果。目录里只要有一个指向同一模块
+                // 的软链（比如 XhDZ__ -> XhDZ），同一份 module.prop 就会被
+                // 读两次，数组里出现两个 id 完全相同的对象。
+                //
+                // 下游无论是渲染、ViewModel 还是后台刷新，只要拿这份数据
+                // 用 id 做 key，就会撞上：
+                //   IllegalArgumentException: Key "XhDZ" was already used
+                //
+                // 之前分别在 LazyColumn 的 items() 和 ViewModel 的
+                // updateModuleList() 加过 distinctBy，都没彻底解决，
+                // 说明还有别的消费方用的是原始数据。所以在源头切断。
+                .distinctBy { it.id }
+                .toList()
         }
     }
 
