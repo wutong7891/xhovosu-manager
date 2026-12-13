@@ -707,8 +707,9 @@ private fun ModuleList(
         contentPadding = contentPadding,
         overscrollEffect = null,
     ) {
+        // 按 id 去重，避免软链导致的重复 key 让界面崩溃
         items(
-            items = modules,
+            items = modules.distinctBy { it.id },
             key = { it.id },
             contentType = { "module" }
         ) { module ->
