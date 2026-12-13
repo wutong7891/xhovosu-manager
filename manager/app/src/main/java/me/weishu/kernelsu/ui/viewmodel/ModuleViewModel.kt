@@ -189,14 +189,27 @@ class ModuleViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val state = _uiState.value
             val searchText = state.searchStatus.searchText
-            val shorted = if (resort || state.moduleList.isEmpty()) {
+            val shorted = (if (resort || state.moduleList.isEmpty()) {
                 state.modules.sortedWith(moduleComparator(state))
             } else {
                 // Order-preserving reload: keep order, refresh data, drop removed, append new (no re-sort on toggle/uninstall)
                 val byId = state.modules.associateBy { it.id }
                 val existingIds = state.moduleList.mapTo(HashSet()) { it.id }
                 state.moduleList.mapNotNull { byId[it.id] } + state.modules.filter { it.id !in existingIds }
-            }
+            })
+                // 🔴 去重必须放在合并之后。
+                //
+                // 上面两条分支都可能把重复 id 带出来：
+                //   · sortedWith 只是排序，不去重
+                //   · filter { it.id !in existingIds } 在 state.modules 本身
+                //     有重复时会把重复项全加进来
+                //
+                // /data/adb/modules 里只要有一个指向 XhDZ 的软链，
+                // KernelSU 就会把 module.prop 读两次，产生两个 id="XhDZ"。
+                // 面具的模块列表用 id 当 LazyColumn 的 key，重复直接抛：
+                //   IllegalArgumentException: Key "XhDZ" was already used
+                // 整个界面崩掉。
+                .distinctBy { it.id }
             val searchResults = filterModules(shorted, searchText)
 
             _uiState.update {
