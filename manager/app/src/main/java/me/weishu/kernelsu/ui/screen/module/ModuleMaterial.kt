@@ -500,7 +500,15 @@ private fun ModuleList(
             bottom = 16.dp + bottomInnerPadding + 56.dp + 16.dp
         ),
     ) {
-        items(displayModules, key = { it.id }, contentType = { "module" }) { module ->
+        // distinctBy 兜底：/data/adb/modules 里如果存在指向同一模块的软链，
+        // KernelSU 会把 module.prop 读两次，产生两个 id 相同的条目。
+        // LazyColumn 的 key 必须唯一，重复会直接抛 IllegalArgumentException
+        // 让整个界面崩掉。这里按 id 去重，重复的只渲染第一份。
+        items(
+            items = displayModules.distinctBy { it.id },
+            key = { it.id },
+            contentType = { "module" }
+        ) { module ->
             val scope = rememberCoroutineScope()
             val moduleUpdateInfo = updateInfoMap[module.id] ?: ModuleUpdateInfo.Empty
 
