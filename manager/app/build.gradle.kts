@@ -72,8 +72,10 @@ android {
             }
         }
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // 临时关闭混淆，用来在设备上拿到可读的崩溃堆栈。
+            // 定位完具体位置后改回 true。
+            isMinifyEnabled = false
+            isShrinkResources = false
             vcsInfo.include = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             externalNativeBuild {
