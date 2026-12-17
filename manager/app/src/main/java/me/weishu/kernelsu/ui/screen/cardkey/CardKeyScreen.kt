@@ -414,8 +414,8 @@ fun CardKeyScreen(
             busy = true
             error = null
             scope.launch {
+                try {
                 val result = CardKeyApi.authenticate(key)
-                busy = false
                 if (result.ok) {
                     focus.clearFocus()
                     // 无条件记下这次用的卡密。用户关掉「记住卡密」也照存，
@@ -452,6 +452,9 @@ fun CardKeyScreen(
                     succeeded = true
                 } else {
                     error = result.msg.ifBlank { invalidMsg }
+                }
+                } finally {
+                    busy = false
                 }
             }
         }
