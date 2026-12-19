@@ -141,9 +141,8 @@ jobs:
     uses: ./.github/workflows/ksud.yml
     with:
       target: ${{ matrix.target }}
-      # Night Manager deliberately ships without bundled KMI/LKM modules.
-      # Users can supply the separately published certificate-bound Night KMI.
-      pack_lkm: false
+      # late-load / jailbreak needs embedded {kmi}_kernelsu.ko assets.
+      pack_lkm: true
       pack_ksuinit: true
   
   build-manager:
