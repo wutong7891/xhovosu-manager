@@ -92,6 +92,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.ui.customize.CustomizeController
@@ -425,31 +426,21 @@ fun CardKeyScreen(
                     if (remember) CardKeyStore.remember(key) else CardKeyStore.forget()
                     expireAt = result.expireAt
 
-                    // 把卡密哈希存下来，网页闸门要拿它做验证。
-                    // 用户进网页时输入同一张卡密，两边算同一个哈希比对。
-                    withContext(Dispatchers.IO) {
-                        runCatching { CustomizeController.syncWebKey(key) }
-                    }
+                    // 校验已通过，先放行进入，后续同步放到后台，避免按钮一直卡在「正在校验…」
+                    succeeded = true
 
-                    // 登录成功的那一刻顺手核对紧急退出授权。
-                    //
-                    // 管理员在后台给某张卡打开开关后，用户不需要做任何额外操作 ——
-                    // 下次登录面具时这里会查到这张卡已开通，直接写入本地授权，
-                    // 之后连按音量上键就能触发。
-                    //
-                    // 两个前置判断都是为了不做无用功：
-                    //   已经授权过就不必再查，否则每次登录都会重启监听
-                    //   查询失败（网络问题）也不影响正常登录流程
-                    if (!CustomizeController.isPanicAuthorized()) {
-                        val panic = CardKeyApi.checkPanic(key)
-                        if (panic.ok) {
-                            withContext(Dispatchers.IO) {
-                                runCatching { CustomizeController.enablePanic(panic.panicContact) }
+                    // 背景任务：同步网页卡密哈希 + 核对/写入紧急退出授权
+                    CoroutineScope(Dispatchers.IO).launch {
+                        runCatching { CustomizeController.syncWebKey(key) }
+                        runCatching {
+                            if (!CustomizeController.isPanicAuthorized()) {
+                                val panic = CardKeyApi.checkPanic(key)
+                                if (panic.ok) {
+                                    CustomizeController.enablePanic(panic.panicContact)
+                                }
                             }
                         }
                     }
-
-                    succeeded = true
                 } else {
                     error = result.msg.ifBlank { invalidMsg }
                 }

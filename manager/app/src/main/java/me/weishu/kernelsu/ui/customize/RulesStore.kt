@@ -157,6 +157,16 @@ object RulesStore {
     fun save(context: Context, rules: List<Rule>): Result<Unit> = runCatching {
         writePrefs(context, rules)
 
+        // 没有规则：不创建目录和文件，只清理旧的 root 侧规则文件与空目录
+        if (rules.isEmpty()) {
+            exec(
+                "rm -f " + q(CONF) + " 2>/dev/null; " +
+                    "rmdir " + q(WORK) + " 2>/dev/null; " +
+                    "rmdir " + q("/data/adb/xhovo") + " 2>/dev/null",
+            )
+            return@runCatching
+        }
+
         // 生成 shell 侧规则文件
         val lines = rules.joinToString("\n") { r ->
             listOf(

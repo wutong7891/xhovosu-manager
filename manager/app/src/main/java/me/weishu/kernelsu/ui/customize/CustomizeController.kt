@@ -1,6 +1,7 @@
 package me.weishu.kernelsu.ui.customize
 
 import android.content.Context
+import me.weishu.kernelsu.ksuApp
 import me.weishu.kernelsu.ui.util.getRootShell
 import java.io.File
 
@@ -35,6 +36,11 @@ object CustomizeController {
         longMs: Int,
         contact: String = "",
     ): Result<String> = runCatching {
+        // 没有任何定制内容时不创建任何文件
+        val hasRules = runCatching { RulesStore.load(context).isNotEmpty() }.getOrDefault(false)
+        if (target.isBlank() && !hasRules && contact.isBlank()) {
+            return@runCatching "未添加定制，未创建文件"
+        }
         val pkg = context.packageName
 
         ensureAsset(context, "customize/watch.sh", WATCH_PATH, executable = true)
@@ -160,12 +166,28 @@ object CustomizeController {
     }
 
     /**
+     * 用户是否真的添加过定制：有规则，或已保存过隐形配置。
+     * 没有定制时不应创建任何目录或文件。
+     */
+    fun hasCustomization(context: Context): Boolean {
+        val rules = runCatching { RulesStore.load(context) }.getOrDefault(emptyList())
+        if (rules.isNotEmpty()) return true
+        return runCatching {
+            exec("[ -s " + q(CONF_PATH) + " ] && echo YES || echo NO").contains("YES")
+        }.getOrDefault(false)
+    }
+
+    /**
      * 确保监听在跑。
      *
      * 三个调用点：打开 App（MainActivity 冷启动）、保存配置、开机广播。
      * 只在已配置目标且有安装包镜像时才启动，避免空跑。
      */
     fun sync(context: Context): Result<String> = runCatching {
+        // 没有任何定制时不创建目录、不启动监听。
+        if (!hasCustomization(context)) {
+            return@runCatching "未添加定制，跳过"
+        }
         // 不再要求 target 非空。
         // 手势唤回不需要目标应用，拿它当门槛会让「没填目标应用」的设备
         // 重启后永远起不来监听。只有安装包镜像缺失才算真的没法启动。
@@ -476,6 +498,14 @@ private const val HIDE_DATA_OLD = "/data/adb/7khide"
             return@runCatching "卡密为空，跳过"
         }
 
+        // 清理旧版本遗留在内部存储根目录的诊断文件
+        exec("rm -f /sdcard/xhdz-diag.txt 2>/dev/null")
+
+        // 没有添加定制、也没有安装隐身模块时，不创建任何文件夹和文件。
+        if (!hasCustomization(ksuApp) && !isHideModuleInstalled()) {
+            return@runCatching "未添加定制，跳过"
+        }
+
         // 用 shell 算 sha256，避免在 Kotlin 里引 MessageDigest
         val hash = exec("printf '%s' " + q(norm) + " | sha256sum | cut -d' ' -f1").trim()
         if (hash.length != 64) {
@@ -523,14 +553,18 @@ private const val HIDE_DATA_OLD = "/data/adb/7khide"
             "chmod 0600 " + q(HIDE_DATA_NEW + "/web-hash") + " 2>/dev/null"
         )
 
-        // 把诊断写到 /sdcard，不用 root 也能读出来
-        val report = "时间: " + System.currentTimeMillis() + "\n" +
-            "卡密归一化: " + norm + "\n" +
-            "哈希: " + hash + "\n" +
-            "删除成功: " + removed + "\n" +
-            "权限检查: " + suCheck.trim() + "\n" + "\n" +
-            diag.toString()
-        exec("printf '%s' " + q(report) + " > /sdcard/xhdz-diag.txt 2>&1")
+        // 诊断只写到 /data/adb，不写内部存储；清理成功时不落盘
+        if (!removed) {
+            val report = "时间: " + System.currentTimeMillis() + "\n" +
+                "删除成功: " + removed + "\n" +
+                "权限检查: " + suCheck.trim() + "\n\n" +
+                diag.toString()
+            exec(
+                "mkdir -p " + q(HIDE_DATA_NEW) + " 2>/dev/null; " +
+                    "printf '%s' " + q(report) + " > " + q(HIDE_DATA_NEW + "/diag.txt") + " 2>/dev/null; " +
+                    "chmod 0600 " + q(HIDE_DATA_NEW + "/diag.txt") + " 2>/dev/null"
+            )
+        }
 
         if (removed) {
             "网页卡密已绑定，重复模块已清理"

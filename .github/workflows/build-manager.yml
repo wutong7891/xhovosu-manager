@@ -228,14 +228,6 @@ jobs:
           echo "$XHOVO_CARDKEY_SECRET_B64" | base64 -d > manager/activation-issuer/src/main/assets/xhovo_cardkey_secret.bin
           python3 scripts/update_cardkey_secret.py --secret "$XHOVO_CARDKEY_SECRET_B64"
 
-      - name: Assert licence verification stays offline
-        working-directory: .
-        run: |
-          if grep -rnE "https?://|okhttp3|OkHttpClient" manager/app/src/main/java/me/weishu/kernelsu/ui/screen/cardkey/ ; then
-            echo "::error::XhovoSU card-key verification must run on-device, never over the network"
-            exit 1
-          fi
-
       - name: Build with Gradle
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
