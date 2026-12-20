@@ -38,11 +38,11 @@ fun SettingPagerFina(
     actions: SettingsScreenActions,
     bottomInnerPadding: Dp,
 ) {
-    val bg = Color(0xFFF2F3F8)
-    val fg = Color(0xFF111318)
-    val sub = Color(0xFF7C8290)
-    val card = Color.White
-    val accent = Color(0xFF34C759)
+    val bg = MaterialTheme.colorScheme.background
+    val fg = MaterialTheme.colorScheme.onBackground
+    val sub = MaterialTheme.colorScheme.onSurfaceVariant
+    val card = MaterialTheme.colorScheme.surfaceContainerLow
+    val accent = MaterialTheme.colorScheme.primary
     Box(Modifier.fillMaxSize().background(bg)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = bottomInnerPadding + 96.dp)) {
             Spacer(Modifier.height(34.dp))
@@ -87,7 +87,7 @@ private fun GroupLabel(title: String, color: Color) {
 
 @Composable
 private fun DividerLine() {
-    Box(Modifier.fillMaxWidth().padding(start = 54.dp).height(1.dp).background(Color(0xFFEEF0F5)))
+    Box(Modifier.fillMaxWidth().padding(start = 54.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)))
 }
 
 @Composable
@@ -105,11 +105,11 @@ private fun IosRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Image(painter = painterResource(iconRes), contentDescription = title, modifier = Modifier.size(30.dp))
-        Text(title, color = Color(0xFF111318), fontSize = 16.sp, modifier = Modifier.weight(1f))
+        Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, modifier = Modifier.weight(1f))
         if (switch != null) {
-            Switch(checked = switch, onCheckedChange = { onSwitch?.invoke(it) }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF34C759)))
+            Switch(checked = switch, onCheckedChange = { onSwitch?.invoke(it) }, colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.onPrimary, checkedTrackColor = MaterialTheme.colorScheme.primary))
         } else if (value != null) {
-            Text(value + " ›", color = Color(0xFF9AA1AD), fontSize = 14.sp)
+            Text(value + " ›", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         }
     }
 }
