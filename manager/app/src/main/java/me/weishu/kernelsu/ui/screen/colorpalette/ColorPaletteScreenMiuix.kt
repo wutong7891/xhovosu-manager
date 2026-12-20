@@ -148,7 +148,8 @@ fun ColorPaletteScreenMiuix(
                 item(key = "themePreviews") {
                     ThemeModePreviews(state, wide, actions.onSetThemeMode)
                 }
-                item(key = "themePreferences") {
+                item(key = "themeStore") { ThemeStoreGrid(state = state, actions = actions) }
+item(key = "themePreferences") {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()

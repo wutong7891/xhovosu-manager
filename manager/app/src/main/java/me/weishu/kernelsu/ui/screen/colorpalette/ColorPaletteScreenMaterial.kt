@@ -177,6 +177,7 @@ fun ColorPaletteScreenMaterial(
             item {
                 ThemePreviewCard()
             }
+        item { ThemeStoreGrid(state = state, actions = actions) }
 
             item {
                 LazyRow(
