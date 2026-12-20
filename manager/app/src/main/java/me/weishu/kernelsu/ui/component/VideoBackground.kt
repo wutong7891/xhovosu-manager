@@ -51,16 +51,8 @@ fun VideoBackground(
                 // 静音
                 player.setVolume(0f, 0f)
                 player.setSurface(Surface(texture))
-                // prepare() 同步等待解码器初始化，会在开场卡住主线程；
-                // 改成 prepareAsync + 回调里启动，避免掉帧。
-                player.setOnPreparedListener { mp ->
-                    runCatching { mp.start() }
-                }
-                player.setOnErrorListener { _, _, _ ->
-                    started = false
-                    true
-                }
-                player.prepareAsync()
+                player.prepare()
+                player.start()
             }.onFailure {
                 started = false
             }

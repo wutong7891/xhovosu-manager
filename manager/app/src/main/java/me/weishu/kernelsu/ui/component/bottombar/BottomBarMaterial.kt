@@ -1,67 +1,52 @@
 package me.weishu.kernelsu.ui.component.bottombar
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.union
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.outlined.Terminal
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.LocalMainPagerState
-import androidx.compose.material3.Surface
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 
 @Composable
 fun BottomBarMaterial(navigationBadge: NavigationBadgeState) {
     val fullFeatured = Natives.isFullFeatured()
     if (!fullFeatured) return
-
     val mainPagerState = LocalMainPagerState.current
 
-    val items = listOf(
-        Triple(R.string.home, R.drawable.fatfish_home, R.drawable.fatfish_home),
-        Triple(R.string.superuser, R.drawable.fatfish_user, R.drawable.fatfish_user),
-        Triple(R.string.module, R.drawable.fatfish_module, R.drawable.fatfish_module),
-        Triple(R.string.terminal, R.drawable.fatfish_terminal, R.drawable.fatfish_terminal),
-        Triple(R.string.settings, R.drawable.fatfish_settings, R.drawable.fatfish_settings)
-    )
-
-    // 悬浮玻璃条：外层留边让底栏浮起来，内层半透明圆角 + 投影。
-    // Material 没有 Miuix 那套 backdrop 折射，用透明度和层次贴近同样的观感。
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -71,46 +56,54 @@ fun BottomBarMaterial(navigationBadge: NavigationBadgeState) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer.copy(
-                alpha = me.weishu.kernelsu.ui.theme.LocalUiOpacity.current
-            ),
+            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f),
             tonalElevation = 0.dp,
             shadowElevation = 14.dp,
         ) {
-            ShortNavigationBar(
-                containerColor = Color.Transparent,
-                windowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout).only(
-                    WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
-                )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                items.forEachIndexed { index, (label, selectedIcon, unselectedIcon) ->
+                BottomBarDestinationMaterial.entries.forEachIndexed { index, destination ->
                     val selected = mainPagerState.selectedPage == index
-                    ShortNavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            if (!selected) {
-                                mainPagerState.animateToPage(index)
-                            }
-                        },
-                        icon = {
-                            Image(
-                                painter = painterResource(if (selected) selectedIcon else unselectedIcon),
-                                contentDescription = stringResource(label),
-                                modifier = Modifier.size(24.dp).alpha(if (selected) 1f else 0.58f),
-                            )
-                        },
-                        label = {
-                            Text(
-                                stringResource(label),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { if (!selected) mainPagerState.animateToPage(index) }
+                            .padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Image(
+                            painter = painterResource(destination.iconRes),
+                            contentDescription = stringResource(destination.label),
+                            modifier = Modifier.size(26.dp).alpha(if (selected) 1f else 0.55f),
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(destination.label),
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            fontSize = 11.sp,
+                        )
+                    }
                 }
             }
         }
     }
+}
+
+enum class BottomBarDestinationMaterial(
+    @get:StringRes val label: Int,
+    @get:DrawableRes val iconRes: Int,
+) {
+    Home(R.string.home, R.drawable.fatfish_home),
+    SuperUser(R.string.superuser, R.drawable.fatfish_user),
+    Module(R.string.module, R.drawable.fatfish_module),
+    Setting(R.string.settings, R.drawable.fatfish_settings)
 }
 
 @Composable

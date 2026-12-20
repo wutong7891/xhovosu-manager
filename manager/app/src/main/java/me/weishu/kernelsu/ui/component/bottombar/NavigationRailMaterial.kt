@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRail
 import androidx.compose.material3.WideNavigationRailDefaults
 import androidx.compose.material3.WideNavigationRailItem
+import androidx.compose.material3.WideNavigationRailState
 import androidx.compose.material3.WideNavigationRailValue
 import androidx.compose.material3.rememberWideNavigationRailState
 import androidx.compose.runtime.Composable
@@ -39,29 +40,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
 import me.weishu.kernelsu.ui.LocalMainPagerState
 
 @Composable
-fun NavigationRailMaterial(
-    navigationBadge: NavigationBadgeState,
-    modifier: Modifier = Modifier,
-) {
-    val fullFeatured = Natives.isFullFeatured()
-    if (!fullFeatured) return
-
-    val mainPagerState = LocalMainPagerState.current
-
-    val items = listOf(
-        Triple(R.string.home, Icons.Filled.Home, Icons.Outlined.Home),
-        Triple(R.string.superuser, Icons.Filled.Shield, Icons.Outlined.Shield),
-        Triple(R.string.module, Icons.Filled.Extension, Icons.Outlined.Extension),
-        Triple(R.string.terminal, Icons.Filled.Terminal, Icons.Outlined.Terminal),
-        Triple(R.string.settings, Icons.Filled.Settings, Icons.Outlined.Settings)
-    )
-
+internal fun rememberMaterialNavigationRailState(): WideNavigationRailState {
     val settingsRepo = remember { SettingsRepositoryImpl() }
     val state = rememberWideNavigationRailState(
         initialValue = if (settingsRepo.navigationRailExpanded) {
@@ -70,12 +54,29 @@ fun NavigationRailMaterial(
             WideNavigationRailValue.Collapsed
         },
     )
+    LaunchedEffect(state.targetValue) {
+        settingsRepo.navigationRailExpanded = state.targetValue == WideNavigationRailValue.Expanded
+    }
+    return state
+}
+
+@Composable
+internal fun NavigationRailMaterial(
+    navigationBadge: NavigationBadgeState,
+    state: WideNavigationRailState,
+    modifier: Modifier = Modifier,
+) {
+    val mainPagerState = LocalMainPagerState.current
+
+    val items = listOf(
+        Triple(R.string.home, Icons.Filled.Home, Icons.Outlined.Home),
+        Triple(R.string.superuser, Icons.Filled.Shield, Icons.Outlined.Shield),
+        Triple(R.string.module, Icons.Filled.Extension, Icons.Outlined.Extension),
+        Triple(R.string.settings, Icons.Filled.Settings, Icons.Outlined.Settings)
+    )
+
     val scope = rememberCoroutineScope()
     val expanded = state.targetValue == WideNavigationRailValue.Expanded
-    LaunchedEffect(state.targetValue) {
-        settingsRepo.navigationRailExpanded =
-            state.targetValue == WideNavigationRailValue.Expanded
-    }
 
     WideNavigationRail(
         modifier = modifier.fillMaxHeight(),

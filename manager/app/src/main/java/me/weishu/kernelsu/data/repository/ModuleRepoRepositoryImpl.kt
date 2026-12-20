@@ -9,13 +9,7 @@ import me.weishu.kernelsu.data.model.RepoModuleList
 import me.weishu.kernelsu.data.model.RepoRelease
 import me.weishu.kernelsu.data.registry.UpdateVerification
 
-/**
- * 模块仓库：按参考布局只保留三款模块。
- *   - Ommega A端   (jjyin004-jpg)
- *   - Zygisk Next   (Dr-TSNG)
- *   - CustomMyKeymint (ITxiao6666)
- * 其余仓库内容全部移除；下载仍走 GitHub Release 资产并做大小 + SHA-256 校验。
- */
+/** 模块仓库：只保留三款模块（Ommega A端 / Zygisk Next / CustomMyKeymint）。 */
 class ModuleRepoRepositoryImpl : ModuleRepoRepository {
 
     companion object {
@@ -37,8 +31,6 @@ class ModuleRepoRepositoryImpl : ModuleRepoRepository {
                 latestVersionCode = 183,
                 latestReleaseTime = "2026-12-13",
                 latestReleaseEpoch = 1797160532000L,
-                stars = null,
-                starsRepository = null,
             ),
             RepoModule(
                 moduleId = "zygisk-next",
@@ -54,8 +46,6 @@ class ModuleRepoRepositoryImpl : ModuleRepoRepository {
                 latestVersionCode = 880,
                 latestReleaseTime = "2026-11-08",
                 latestReleaseEpoch = 1794078731000L,
-                stars = null,
-                starsRepository = null,
             ),
             RepoModule(
                 moduleId = "custommykeymint",
@@ -71,8 +61,6 @@ class ModuleRepoRepositoryImpl : ModuleRepoRepository {
                 latestVersionCode = 299,
                 latestReleaseTime = "2026-12-17",
                 latestReleaseEpoch = 1797441624000L,
-                stars = null,
-                starsRepository = null,
             ),
         )
 
@@ -141,18 +129,12 @@ class ModuleRepoRepositoryImpl : ModuleRepoRepository {
     }
 
     override suspend fun fetchModules(): Result<RepoModuleList> = Result.success(
-        RepoModuleList(
-            modules = MODULES,
-            buildId = BUILD_ID,
-            stale = false,
-            error = null,
-        )
+        RepoModuleList(modules = MODULES, buildId = BUILD_ID, stale = false, error = null)
     )
 
     override suspend fun fetchDetail(moduleId: String): Result<RepoModuleDetail> = withContext(Dispatchers.IO) {
         runCatching {
-            val module = MODULES.firstOrNull { it.moduleId == moduleId }
-                ?: error("module not found: $moduleId")
+            val module = MODULES.firstOrNull { it.moduleId == moduleId } ?: error("module not found: $moduleId")
             val homepage = HOMEPAGES[moduleId].orEmpty()
             RepoModuleDetail(
                 module = module,

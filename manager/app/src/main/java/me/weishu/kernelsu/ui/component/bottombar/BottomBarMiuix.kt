@@ -20,11 +20,13 @@ import androidx.compose.material.icons.rounded.Cottage
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -37,7 +39,6 @@ import androidx.compose.ui.unit.sp
 import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.LocalMainPagerState
-import me.weishu.kernelsu.ui.theme.LocalUiOpacity
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -52,13 +53,12 @@ fun BottomBarMiuix(
     val fullFeatured = Natives.isFullFeatured()
     if (!fullFeatured) return
     val mainState = LocalMainPagerState.current
-    val surfaceAlpha = LocalUiOpacity.current
     val selectedColor = MiuixTheme.colorScheme.primary
     val idleColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = surfaceAlpha),
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f),
         shadowElevation = 6.dp,
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
     ) {
@@ -113,11 +113,16 @@ enum class BottomBarDestination(
     Home(R.string.home, Icons.Rounded.Cottage, R.drawable.fatfish_home),
     SuperUser(R.string.superuser, Icons.Rounded.Security, R.drawable.fatfish_user),
     Module(R.string.module, Icons.Rounded.Extension, R.drawable.fatfish_module),
-    Terminal(R.string.terminal, Icons.Rounded.Terminal, R.drawable.fatfish_terminal),
     Setting(R.string.settings, Icons.Rounded.Settings, R.drawable.fatfish_settings)
 }
 
 @Composable
+internal fun rememberNavigationBadge(index: Int, state: NavigationBadgeState): (@Composable () -> Unit)? {
+    if (index != BottomBarDestination.SuperUser.ordinal && index != BottomBarDestination.Module.ordinal) return null
+    val currentState by rememberUpdatedState(state)
+    return remember(index) { { navigationBadgeFor(index, currentState)?.invoke() } }
+}
+
 internal fun navigationBadgeFor(
     index: Int,
     state: NavigationBadgeState,

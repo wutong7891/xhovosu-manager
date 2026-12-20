@@ -48,7 +48,6 @@ class MainActivityViewModel(
             pageScale = settingRepo.pageScale,
             enableBlur = settingRepo.enableBlur,
             enableFloatingBottomBar = settingRepo.enableFloatingBottomBar,
-            enableFloatingBottomBarBlur = settingRepo.enableFloatingBottomBarBlur,
             enableNavigationBadge = settingRepo.enableNavigationBadge,
             enableSwipeDismiss = settingRepo.enableSwipeDismiss,
             pagerInterceptionMode = settingRepo.pagerInterceptionMode,
@@ -64,6 +63,7 @@ class MainActivityViewModel(
     private companion object {
         val observedKeys = setOf(
             "color_mode",
+            "miuix_pure_black",
             "key_color",
             "color_style",
             "color_spec",
@@ -71,7 +71,6 @@ class MainActivityViewModel(
             "module_description_max_lines",
             "enable_blur",
             "enable_floating_bottom_bar",
-            "enable_floating_bottom_bar_blur",
             "enable_navigation_badge",
             "night_background_uri",
             "background_intensity",
@@ -97,7 +96,7 @@ private class MainPageState(
 }
 
 object MainPagerConfig {
-    const val PAGE_COUNT = 5
+    const val PAGE_COUNT = 4
     const val LAST_PAGE_INDEX = PAGE_COUNT - 1
 
     fun coercePage(page: Int): Int = page.coerceIn(0, LAST_PAGE_INDEX)
