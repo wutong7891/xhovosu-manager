@@ -598,7 +598,7 @@ fun CardKeyScreen(
                         }
 
                         // 外面再套一圈细环，跟着呼吸缩放
-                        Canvas(modifier = Modifier.size(122.dp)) {
+                        Canvas(modifier = Modifier.size(92.dp)) {
                             drawCircle(
                                 color = p.corner.copy(alpha = p.corner.alpha * cornerAlpha),
                                 radius = size.minDimension / 2f,
@@ -610,17 +610,17 @@ fun CardKeyScreen(
 
                         Box(
                             modifier = Modifier
-                                .size(104.dp)
-                                .shadow(elevation = 20.dp, shape = CircleShape, clip = false)
+                                .size(72.dp)
+                                .shadow(elevation = 6.dp, shape = CircleShape, clip = false)
                                 .clip(CircleShape)
-                                .background(p.emblemBg)
-                                .border(1.dp, p.emblemRing, CircleShape),
+                                .background(p.emblemBg.copy(alpha = 0.72f))
+                                .border(1.dp, p.emblemRing.copy(alpha = 0.5f), CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             Image(
                                 painter = painterResource(R.drawable.ic_launcher_sad_fg),
                                 contentDescription = null,
-                                modifier = Modifier.size(76.dp),
+                                modifier = Modifier.size(52.dp),
                             )
                         }
                     }
