@@ -553,13 +553,14 @@ private fun InfoCard(
         label: String,
         content: String,
         modifier: Modifier = Modifier,
+        iconRes: Int = R.drawable.fatfish_module,
     ) {
         SegmentedListItem(
             modifier = modifier,
             headlineContent = { Text(text = label, style = MaterialTheme.typography.bodyLarge) },
             leadingContent = {
                 androidx.compose.foundation.Image(
-                    painter = androidx.compose.ui.res.painterResource(R.drawable.fatfish_module),
+                    painter = androidx.compose.ui.res.painterResource(iconRes),
                     contentDescription = label,
                     modifier = Modifier.height(24.dp),
                 )
@@ -596,6 +597,7 @@ private fun InfoCard(
             item {
                 InfoCardItem(
                     icon = Icons.Filled.Tag,
+                    iconRes = R.drawable.fatfish_home,
                     label = stringResource(R.string.home_manager_version),
                     content = systemInfo.managerVersion,
                 )
@@ -603,6 +605,7 @@ private fun InfoCard(
             item {
                 InfoCardItem(
                     icon = Icons.Filled.DeveloperBoard,
+                    iconRes = R.drawable.fatfish_user,
                     label = stringResource(R.string.home_kernel),
                     content = systemInfo.kernelVersion,
                 )
@@ -610,6 +613,7 @@ private fun InfoCard(
             item {
                 InfoCardItem(
                     icon = Icons.Filled.Smartphone,
+                    iconRes = R.drawable.fatfish_module,
                     label = stringResource(R.string.home_device_model),
                     content = systemInfo.deviceModel,
                 )
@@ -617,6 +621,7 @@ private fun InfoCard(
             item {
                 InfoCardItem(
                     icon = Icons.Filled.Fingerprint,
+                    iconRes = R.drawable.fatfish_terminal,
                     label = stringResource(R.string.home_fingerprint),
                     content = systemInfo.fingerprint,
                 )
@@ -626,6 +631,7 @@ private fun InfoCard(
             item {
                 InfoCardItem(
                     icon = Icons.Filled.Security,
+                    iconRes = R.drawable.fatfish_settings,
                     label = stringResource(R.string.home_selinux_status),
                     content = selinuxDisplay,
                 )
@@ -633,6 +639,7 @@ private fun InfoCard(
             item {
                 InfoCardItem(
                     icon = Icons.Filled.FilterList,
+                    iconRes = R.drawable.fatfish_extra,
                     label = stringResource(R.string.home_seccomp_status),
                     content = seccompDisplay,
                 )

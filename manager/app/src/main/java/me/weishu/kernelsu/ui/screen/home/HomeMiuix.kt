@@ -522,7 +522,8 @@ private fun InfoCard(
         icon: ImageVector,
         title: String,
         content: String,
-        bottomPadding: Dp = 24.dp
+        bottomPadding: Dp = 24.dp,
+        iconRes: Int = R.drawable.fatfish_module
     ) {
         Row(
             modifier = Modifier
@@ -531,7 +532,7 @@ private fun InfoCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(R.drawable.fatfish_module),
+                painter = androidx.compose.ui.res.painterResource(iconRes),
                 contentDescription = title,
                 modifier = Modifier
                     .padding(end = 12.dp)
@@ -576,21 +577,25 @@ private fun InfoCard(
             Column(modifier = Modifier.padding(16.dp)) {
                 InfoText(
                     icon = MiuixIcons.Symbol.Tags.toImageVector(weight = SymbolWeights.Medium),
+                                    iconRes = R.drawable.fatfish_home,
                     title = stringResource(R.string.home_manager_version),
                     content = systemInfo.managerVersion,
                 )
                 InfoText(
                     icon = MiuixIcons.Symbol.Processor.toImageVector(weight = SymbolWeights.Medium),
+                                    iconRes = R.drawable.fatfish_user,
                     title = stringResource(R.string.home_kernel),
                     content = systemInfo.kernelVersion,
                 )
                 InfoText(
                     icon = MiuixIcons.Symbol.PhoneBackupRestore.toImageVector(weight = SymbolWeights.Medium),
+                                    iconRes = R.drawable.fatfish_module,
                     title = stringResource(R.string.home_device_model),
                     content = systemInfo.deviceModel,
                 )
                 InfoText(
                     icon = MiuixIcons.Symbol.FingerprintFacePassword.toImageVector(weight = SymbolWeights.Regular),
+                                    iconRes = R.drawable.fatfish_terminal,
                     title = stringResource(R.string.home_fingerprint),
                     content = systemInfo.fingerprint,
                     bottomPadding = 0.dp,
@@ -601,11 +606,13 @@ private fun InfoCard(
             Column(modifier = Modifier.padding(16.dp)) {
                 InfoText(
                     icon = MiuixIcons.Symbol.Security2.toImageVector(weight = SymbolWeights.Medium),
+                                    iconRes = R.drawable.fatfish_settings,
                     title = stringResource(R.string.home_selinux_status),
                     content = selinuxDisplay,
                 )
                 InfoText(
                     icon = MiuixIcons.Symbol.Filter.toImageVector(weight = SymbolWeights.Medium),
+                                    iconRes = R.drawable.fatfish_extra,
                     title = stringResource(R.string.home_seccomp_status),
                     content = seccompDisplay,
                     bottomPadding = 0.dp,
