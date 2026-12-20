@@ -145,7 +145,10 @@ fun HomePagerMiuix(
                         androidx.compose.foundation.Image(
                             painter = androidx.compose.ui.res.painterResource(R.drawable.xh_sad),
                             contentDescription = null,
-                            modifier = Modifier.height(180.dp),
+                            modifier = Modifier
+                                .padding(start = 6.dp)
+                                .height(56.dp)
+                                .align(Alignment.Start),
                         )
                         if (state.checkUpdateEnabled) {
                             UpdateCard(state = state, actions = actions)

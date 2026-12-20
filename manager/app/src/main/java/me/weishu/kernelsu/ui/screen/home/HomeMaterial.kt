@@ -121,7 +121,9 @@ fun HomePagerMaterial(
             androidx.compose.foundation.Image(
                 painter = androidx.compose.ui.res.painterResource(R.drawable.xh_sad),
                 contentDescription = null,
-                modifier = Modifier.height(160.dp),
+                modifier = Modifier
+                    .padding(start = 2.dp)
+                    .height(56.dp),
             )
             if (state.checkUpdateEnabled) {
                 UpdateCard(state = state, actions = actions)
