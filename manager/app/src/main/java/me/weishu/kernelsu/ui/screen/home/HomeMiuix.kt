@@ -91,6 +91,18 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.isDynamicColor
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.FastOutSlowInEasing
 
 @Composable
 fun HomePagerMiuix(
@@ -304,15 +316,26 @@ private fun StatusCard(
                                     .offset(27.dp, 31.dp),
                                 contentAlignment = Alignment.BottomEnd
                             ) {
-                                Icon(
-                                    modifier = Modifier.size(110.dp),
-                                    imageVector = Icons.Rounded.CheckCircleOutline,
-                                    tint = if (isDynamicColor) {
-                                        colorScheme.primary.copy(alpha = 0.8f)
-                                    } else {
-                                        Color(0xFF36D167)
-                                    },
-                                    contentDescription = null
+                                val fishSwing by rememberInfiniteTransition(label = "xianheFish").animateFloat(
+                                    initialValue = -9f,
+                                    targetValue = 9f,
+                                    animationSpec = infiniteRepeatable(
+                                        animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
+                                        repeatMode = RepeatMode.Reverse,
+                                    ),
+                                    label = "fishSwing",
+                                )
+                                var fishSpin = remember { mutableStateOf(0f) }
+                                Image(
+                                    painter = painterResource(R.drawable.fatfish_home),
+                                    contentDescription = stringResource(R.string.home_working),
+                                    modifier = Modifier
+                                        .size(92.dp)
+                                        .graphicsLayer {
+                                            rotationZ = fishSwing
+                                            rotationY = fishSpin.value
+                                        }
+                                        .clickable { fishSpin.value = if (fishSpin.value == 0f) 360f else 0f },
                                 )
                             }
                             if (workingMode != null) {

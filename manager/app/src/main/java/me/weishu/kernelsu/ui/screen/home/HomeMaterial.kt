@@ -89,6 +89,13 @@ import me.weishu.kernelsu.ui.component.material.TonalCard
 import me.weishu.kernelsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.kernelsu.ui.component.rebootlistpopup.RebootListPopup
 import me.weishu.kernelsu.ui.component.statustag.StatusTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
+import androidx.compose.animation.core.FastOutSlowInEasing
 
 @Composable
 fun HomePagerMaterial(
@@ -334,7 +341,22 @@ private fun StatusCard(
             ListItem(
                 modifier = Modifier,
                 leadingContent = {
-                    Icon(statusIcon, contentDescription = statusTitle)
+                    val fishSwing by rememberInfiniteTransition(label = "xianheFish").animateFloat(
+                        initialValue = -9f,
+                        targetValue = 9f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
+                            repeatMode = RepeatMode.Reverse,
+                        ),
+                        label = "fishSwing",
+                    )
+                    Image(
+                        painter = painterResource(R.drawable.fatfish_home),
+                        contentDescription = statusTitle,
+                        modifier = Modifier
+                            .size(46.dp)
+                            .graphicsLayer { rotationZ = fishSwing },
+                    )
                 },
                 trailingContent = statusTrailing,
                 overlineContent = null,
