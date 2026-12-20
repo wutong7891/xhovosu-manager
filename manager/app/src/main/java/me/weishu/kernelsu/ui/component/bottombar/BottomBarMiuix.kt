@@ -3,34 +3,25 @@ package me.weishu.kernelsu.ui.component.bottombar
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cottage
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,8 +30,13 @@ import androidx.compose.ui.unit.sp
 import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.LocalMainPagerState
+import me.weishu.kernelsu.ui.component.FloatingBottomBar
+import me.weishu.kernelsu.ui.component.FloatingBottomBarItem
+import top.yukonga.miuix.kmp.basic.BadgedBox
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -53,53 +49,42 @@ fun BottomBarMiuix(
     val fullFeatured = Natives.isFullFeatured()
     if (!fullFeatured) return
     val mainState = LocalMainPagerState.current
-    val selectedColor = MiuixTheme.colorScheme.primary
-    val idleColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        .let { inset -> if (inset != 0.dp) 8.dp + inset else 28.dp }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f),
-        shadowElevation = 6.dp,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BottomBarDestination.entries.forEachIndexed { index, destination ->
-                val selected = mainState.selectedPage == index
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { if (!selected) mainState.animateToPage(index) }
-                        .padding(vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Image(
-                            painter = painterResource(destination.iconRes),
-                            contentDescription = stringResource(destination.label),
-                            modifier = Modifier.size(28.dp).alpha(if (selected) 1f else 0.55f),
-                        )
-                        val badge = navigationBadgeFor(index, navigationBadge, floating = true)
-                        if (badge != null && selected) {
-                            Box(modifier = Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp)) {
-                                badge()
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(destination.label),
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Visible,
-                        color = if (selected) selectedColor else idleColor,
+    FloatingBottomBar(
+        modifier = modifier
+            .pointerInput(Unit) { detectTapGestures { } }
+            .padding(start = 28.dp, end = 28.dp, bottom = bottomPadding),
+        selectedIndex = mainState.selectedPage,
+        onSelected = { mainState.animateToPage(it) },
+        backdrop = backdrop,
+        tabsCount = BottomBarDestination.entries.size,
+        isBlurEnabled = isRuntimeShaderSupported(),
+    ) { activateTab ->
+        BottomBarDestination.entries.forEachIndexed { index, destination ->
+            FloatingBottomBarItem(
+                selected = mainState.selectedPage == index,
+                onClick = { activateTab(index) },
+                modifier = Modifier.defaultMinSize(minWidth = 76.dp),
+            ) {
+                val badge = navigationBadgeFor(index, navigationBadge, floating = true)
+                val icon: @Composable () -> Unit = {
+                    Image(
+                        painter = painterResource(destination.iconRes),
+                        contentDescription = stringResource(destination.label),
+                        modifier = Modifier.size(28.dp),
                     )
                 }
+                if (badge != null) BadgedBox(badge = { badge() }) { icon() } else icon()
+                Text(
+                    text = stringResource(destination.label),
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Visible,
+                )
             }
         }
     }

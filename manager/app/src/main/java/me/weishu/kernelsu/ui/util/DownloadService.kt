@@ -50,6 +50,14 @@ internal fun resolveDownloadMimeType(fileName: String, providedMimeType: String?
         ?: "application/octet-stream"
 
 class DownloadService : Service() {
+    companion object {
+        // 实测顺序：gh-proxy.org / ghfast.top / gh-proxy.com，最后回退 GitHub 直链
+        private val MIRROR_PREFIXES = listOf(
+            "https://gh-proxy.org/",
+            "https://ghfast.top/",
+            "https://gh-proxy.com/",
+        )
+    }
 
     companion object {
         const val CHANNEL_ID = "download_channel"
@@ -312,22 +320,37 @@ class DownloadService : Service() {
         } catch (error: SecurityException) {
             Log.w("DownloadService", "Could not clean up old registry downloads", error)
         }
-        val call = registryClient().newCall(Request.Builder().url(url).build())
-        activeCalls[id] = call
-        ensureActive()
-        val file = call.execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
-            val progress = ProgressReporter(id, fileName, expected.size)
-            RegistryDownloadStore.download(
-                input = resp.body.byteStream(),
-                root = root,
-                expected = expected,
-                fileName = fileName,
-                onProgress = progress::report,
-                checkActive = { ensureActive() },
-            )
+        // GitHub 直链在部分网络下很慢：依次尝试加速镜像，最后回退到 GitHub 直链。
+        // 无论走哪个源，落盘前都按 size + SHA-256 校验，数据不对直接失败。
+        val candidates = MIRROR_PREFIXES.map { it + url } + url
+        var lastError: Throwable? = null
+        for ((index, candidate) in candidates.withIndex()) {
+            val client = if (index < candidates.size - 1) ksuApp.okhttpClient.newBuilder().build() else registryClient()
+            val call = client.newCall(Request.Builder().url(candidate).build())
+            activeCalls[id] = call
+            ensureActive()
+            try {
+                val file = call.execute().use { resp ->
+                    if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+                    val progress = ProgressReporter(id, fileName, expected.size)
+                    RegistryDownloadStore.download(
+                        input = resp.body.byteStream(),
+                        root = root,
+                        expected = expected,
+                        fileName = fileName,
+                        onProgress = progress::report,
+                        checkActive = { ensureActive() },
+                    )
+                }
+                return Uri.fromFile(file)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                lastError = e
+                Log.w("DownloadService", "mirror failed: ${candidate.take(80)}", e)
+            }
         }
-        return Uri.fromFile(file)
+        throw lastError ?: IOException("download failed")
     }
 
     private fun deleteDownload(uri: Uri) {
