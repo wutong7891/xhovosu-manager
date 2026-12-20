@@ -241,11 +241,11 @@ private fun StatusCard(
         val notInstalled = !ksuActive && state.kernelVersion.isGKI()
 
         val containerColor = if (ksuActive) {
-            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.78f)
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.92f)
         } else {
             MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.78f)
         }
-        val contentColor = MaterialTheme.colorScheme.contentColorFor(containerColor)
+        val contentColor = if (ksuActive) Color.White else MaterialTheme.colorScheme.contentColorFor(containerColor)
 
         val statusIcon = when {
             ksuActive -> Icons.Rounded.CheckCircle
@@ -552,38 +552,27 @@ private fun SupportLinks(
 }
 
 @Composable
+private fun InfoRow(label: String, value: String, isLong: Boolean = false) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)) {
+        if (isLong) {
+            Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.height(2.dp))
+            Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1.1f))
+            }
+        }
+        Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)))
+    }
+}
+
+@Composable
 private fun InfoCard(
     systemInfo: SystemInfo,
     modifier: Modifier = Modifier,
 ) {
-    @Composable
-    fun InfoCardItem(
-        icon: ImageVector,
-        label: String,
-        content: String,
-        modifier: Modifier = Modifier,
-        iconRes: Int = R.drawable.fatfish_module,
-    ) {
-        SegmentedListItem(
-            modifier = modifier,
-            headlineContent = { Text(text = label, style = MaterialTheme.typography.bodyLarge) },
-            leadingContent = {
-                androidx.compose.foundation.Image(
-                    painter = androidx.compose.ui.res.painterResource(iconRes),
-                    contentDescription = label,
-                    modifier = Modifier.height(24.dp),
-                )
-            },
-            supportingContent = {
-                Text(
-                    text = content,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-        )
-    }
-
     val selinuxDisplay = when (systemInfo.selinuxStatus) {
         "Enforcing" -> stringResource(R.string.selinux_status_enforcing)
         "Permissive" -> stringResource(R.string.selinux_status_permissive)
@@ -597,62 +586,18 @@ private fun InfoCard(
         2 -> stringResource(R.string.seccomp_status_filter)
         else -> stringResource(R.string.seccomp_status_unknown)
     }
-
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(13.dp),
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
-            item {
-                InfoCardItem(
-                    icon = Icons.Filled.Tag,
-                    iconRes = R.drawable.fatfish_home,
-                    label = stringResource(R.string.home_manager_version),
-                    content = systemInfo.managerVersion,
-                )
-            }
-            item {
-                InfoCardItem(
-                    icon = Icons.Filled.DeveloperBoard,
-                    iconRes = R.drawable.fatfish_user,
-                    label = stringResource(R.string.home_kernel),
-                    content = systemInfo.kernelVersion,
-                )
-            }
-            item {
-                InfoCardItem(
-                    icon = Icons.Filled.Smartphone,
-                    iconRes = R.drawable.fatfish_module,
-                    label = stringResource(R.string.home_device_model),
-                    content = systemInfo.deviceModel,
-                )
-            }
-            item {
-                InfoCardItem(
-                    icon = Icons.Filled.Fingerprint,
-                    iconRes = R.drawable.fatfish_terminal,
-                    label = stringResource(R.string.home_fingerprint),
-                    content = systemInfo.fingerprint,
-                )
-            }
-        }
-        SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
-            item {
-                InfoCardItem(
-                    icon = Icons.Filled.Security,
-                    iconRes = R.drawable.fatfish_settings,
-                    label = stringResource(R.string.home_selinux_status),
-                    content = selinuxDisplay,
-                )
-            }
-            item {
-                InfoCardItem(
-                    icon = Icons.Filled.FilterList,
-                    iconRes = R.drawable.fatfish_extra,
-                    label = stringResource(R.string.home_seccomp_status),
-                    content = seccompDisplay,
-                )
-            }
+        Column(modifier = Modifier.padding(vertical = 6.dp)) {
+            InfoRow(stringResource(R.string.home_manager_version), systemInfo.managerVersion)
+            InfoRow(stringResource(R.string.home_kernel), systemInfo.kernelVersion)
+            InfoRow(stringResource(R.string.home_device_model), systemInfo.deviceModel)
+            InfoRow(stringResource(R.string.home_fingerprint), systemInfo.fingerprint, isLong = true)
+            InfoRow(stringResource(R.string.home_selinux_status), selinuxDisplay)
+            InfoRow(stringResource(R.string.home_seccomp_status), seccompDisplay)
         }
     }
 }
