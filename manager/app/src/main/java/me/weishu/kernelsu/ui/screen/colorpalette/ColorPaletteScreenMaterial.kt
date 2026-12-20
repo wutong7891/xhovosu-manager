@@ -147,6 +147,15 @@ fun ColorPaletteScreenMaterial(
                     colorSpec = colorSpec,
                 )
             }
+            item {
+                ThemeStoreSection(
+                    currentKeyColor = currentKeyColor,
+                    currentMode = uiState.themeMode,
+                    currentStyle = colorStyle.name,
+                    actions = actions,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
 
             item {
                 LazyRow(

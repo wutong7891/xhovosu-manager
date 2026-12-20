@@ -166,6 +166,13 @@ fun ColorPaletteScreenMiuix(
                         colorSpec = state.currentColorSpec,
                     )
                     Spacer(modifier = Modifier.height(72.dp))
+                    ThemeStoreSection(
+                        currentKeyColor = uiState.keyColor,
+                        currentMode = uiState.themeMode,
+                        currentStyle = state.currentPaletteStyle.name,
+                        actions = actions,
+                    )
+                    Spacer(modifier = Modifier.height(20.dp))
 
                     val themeItems = listOf(
                         stringResource(id = R.string.settings_theme_mode_system),
