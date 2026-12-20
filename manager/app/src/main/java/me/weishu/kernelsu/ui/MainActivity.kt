@@ -66,6 +66,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.screen.cardkey.CardKeyGate
 import me.weishu.kernelsu.ui.component.bottombar.BottomBar
 import me.weishu.kernelsu.ui.component.bottombar.MainPagerState
 import me.weishu.kernelsu.ui.component.bottombar.NavigationBadgeState
@@ -203,6 +204,11 @@ class MainActivity : ComponentActivity() {
                 LocalUiMode provides uiMode,
             ) {
                 KernelSUTheme(appSettings = appSettings, uiMode = uiMode) {
+                    // XhovoSU 卡密闸门：未通过校验时，下面整块内容不会进入组合。
+                    CardKeyGate(
+                        darkMode = darkMode,
+                        onContentReady = { contentReady = true },
+                    ) {
                     val swipeDismiss = if (uiState.enableSwipeDismiss) {
                         if (LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) {
                             NavSwipeDirection.RightToLeft
@@ -324,6 +330,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     SideEffect { contentReady = true }
+                    }
                 }
             }
         }
