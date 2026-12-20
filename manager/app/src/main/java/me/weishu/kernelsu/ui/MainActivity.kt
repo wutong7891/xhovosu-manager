@@ -309,30 +309,15 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    CompositionLocalProvider(
-                        LocalUiOpacity provides uiState.uiOpacity
-                    ) {
-                    NightBackground(
-                        uriText = uiState.backgroundUri,
-                        intensity = uiState.backgroundIntensity,
-                        snowSpeed = uiState.snowSpeed,
-                    ) { hasBackground ->
-                        // 有背景时容器不透明度跟随用户设置；没有背景就沿用原来的观感
-                        val containerAlpha = if (hasBackground) uiState.uiOpacity else 0.84f
-                        when (uiMode) {
-                            UiMode.Material -> androidx.compose.material3.Scaffold(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(
-                                    alpha = containerAlpha
-                                )
-                            ) { navDisplay() }
+                    val containerAlpha = uiState.uiOpacity
+                    when (uiMode) {
+                        UiMode.Material -> androidx.compose.material3.Scaffold(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = containerAlpha)
+                        ) { navDisplay() }
 
-                            // Miuix 的 Scaffold 默认铺一层不透明底色，
-                            // 会把底下的背景挡住，这里让容器透明
-                            UiMode.Miuix -> Scaffold(
-                                containerColor = Color.Transparent
-                            ) { navDisplay() }
-                        }
-                    }
+                        UiMode.Miuix -> Scaffold(
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = containerAlpha)
+                        ) { navDisplay() }
                     }
                     SideEffect { contentReady = true }
                     }

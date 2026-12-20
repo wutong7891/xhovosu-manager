@@ -238,95 +238,17 @@ fun SettingPagerMiuix(
                         )
                     }
 
-                    // 自定义背景图：选一张图铺在整个应用后面，配合雪花做氛围
-                    val showBgIntensity = remember { mutableStateOf(false) }
+                    // UI 不透明度调节（壁纸与雪花已移除）
                     val showUiOpacity = remember { mutableStateOf(false) }
-                    val showSnowSpeed = remember { mutableStateOf(false) }
-                    // 本地拖动值：直接绑 uiState 会导致每次移动都写配置、触发全局刷新，
-                    // 手势被反复打断，表现就是「拖不动」。松手才落盘。
-                    var bgIntensityState by remember(uiState.backgroundIntensity) {
-                        mutableFloatStateOf(uiState.backgroundIntensity)
-                    }
                     var uiOpacityState by remember(uiState.uiOpacity) {
                         mutableFloatStateOf(uiState.uiOpacity)
-                    }
-                    var snowSpeedState by remember(uiState.snowSpeed) {
-                        mutableFloatStateOf(uiState.snowSpeed)
                     }
                     Card(
                         modifier = Modifier
                             .padding(top = 12.dp)
                             .fillMaxWidth(),
-            colors = CardDefaults.defaultColors(color = colorScheme.surface.copy(alpha = me.weishu.kernelsu.ui.theme.LocalUiOpacity.current)),
-        ) {
-                        val backgroundTitle = stringResource(id = R.string.settings_background)
-                        val hasBackground = uiState.nightBackgroundUri.isNotBlank()
-                        ArrowPreference(
-                            title = backgroundTitle,
-                            summary = if (hasBackground) {
-                                // 显示选中的文件名，一眼能看出到底选没选上
-                                android.net.Uri.decode(uiState.nightBackgroundUri)
-                                    .substringAfterLast('/')
-                                    .ifBlank { stringResource(id = R.string.settings_background_set) }
-                            } else {
-                                stringResource(id = R.string.settings_background_summary)
-                            },
-                            startAction = {
-                                Icon(
-                                    Icons.Rounded.Image,
-                                    modifier = Modifier.padding(end = 6.dp),
-                                    contentDescription = backgroundTitle,
-                                    tint = colorScheme.onBackground
-                                )
-                            },
-                            onClick = actions.onPickBackground
-                        )
-                        // 三个可调项。用 ArrowPreference + bottomAction 挂滑块，
-                        // 和主题页那个缩放滑块是同一种写法——裸 Column 里的 Slider
-                        // 在竖向滚动容器中量不出宽度，手指划不动。
-                        ArrowPreference(
-                            title = stringResource(id = R.string.settings_bg_intensity),
-                            summary = stringResource(id = R.string.settings_bg_intensity_summary),
-                            startAction = {
-                                Icon(
-                                    Icons.Rounded.Brightness6,
-                                    modifier = Modifier.padding(end = 6.dp),
-                                    contentDescription = null,
-                                    tint = colorScheme.onBackground
-                                )
-                            },
-                            endActions = {
-                                // 横向拖动在部分 ROM 上收不到手势，两端配步进按钮兜底
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    StepperButton("－") {
-                                        val v = (bgIntensityState - 0.05f).coerceIn(0f, 1f)
-                                        bgIntensityState = v
-                                        actions.onSetBackgroundIntensity(v)
-                                    }
-                                    Text(
-                                        text = "${(bgIntensityState * 100).toInt()}%",
-                                        color = colorScheme.onSurfaceVariantActions,
-                                    )
-                                    StepperButton("＋") {
-                                        val v = (bgIntensityState + 0.05f).coerceIn(0f, 1f)
-                                        bgIntensityState = v
-                                        actions.onSetBackgroundIntensity(v)
-                                    }
-                                }
-                            },
-                            onClick = { showBgIntensity.value = !showBgIntensity.value },
-                            holdDownState = showBgIntensity.value,
-                            bottomAction = {
-                                Slider(
-                                    value = bgIntensityState,
-                                    onValueChange = { bgIntensityState = it },
-                                    onValueChangeFinished = {
-                                        actions.onSetBackgroundIntensity(bgIntensityState)
-                                    },
-                                    valueRange = 0f..1f,
-                                )
-                            },
-                        )
+                        colors = CardDefaults.defaultColors(color = colorScheme.surface.copy(alpha = me.weishu.kernelsu.ui.theme.LocalUiOpacity.current)),
+                    ) {
                         ArrowPreference(
                             title = stringResource(id = R.string.settings_ui_opacity),
                             summary = stringResource(id = R.string.settings_ui_opacity_summary),
@@ -369,62 +291,6 @@ fun SettingPagerMiuix(
                                 )
                             },
                         )
-                        ArrowPreference(
-                            title = stringResource(id = R.string.settings_snow_speed),
-                            summary = stringResource(id = R.string.settings_snow_speed_summary),
-                            startAction = {
-                                Icon(
-                                    Icons.Rounded.AcUnit,
-                                    modifier = Modifier.padding(end = 6.dp),
-                                    contentDescription = null,
-                                    tint = colorScheme.onBackground
-                                )
-                            },
-                            endActions = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    StepperButton("－") {
-                                        val v = (snowSpeedState - 0.1f).coerceIn(0.2f, 3f)
-                                        snowSpeedState = v
-                                        actions.onSetSnowSpeed(v)
-                                    }
-                                    Text(
-                                        text = String.format("%.1fx", snowSpeedState),
-                                        color = colorScheme.onSurfaceVariantActions,
-                                    )
-                                    StepperButton("＋") {
-                                        val v = (snowSpeedState + 0.1f).coerceIn(0.2f, 3f)
-                                        snowSpeedState = v
-                                        actions.onSetSnowSpeed(v)
-                                    }
-                                }
-                            },
-                            onClick = { showSnowSpeed.value = !showSnowSpeed.value },
-                            holdDownState = showSnowSpeed.value,
-                            bottomAction = {
-                                Slider(
-                                    value = snowSpeedState,
-                                    onValueChange = { snowSpeedState = it },
-                                    onValueChangeFinished = {
-                                        actions.onSetSnowSpeed(snowSpeedState)
-                                    },
-                                    valueRange = 0.2f..3f,
-                                )
-                            },
-                        )
-                        if (hasBackground) {
-                            ArrowPreference(
-                                title = stringResource(id = R.string.settings_background_clear),
-                                startAction = {
-                                    Icon(
-                                        Icons.Rounded.HideImage,
-                                        modifier = Modifier.padding(end = 6.dp),
-                                        contentDescription = null,
-                                        tint = colorScheme.onBackground
-                                    )
-                                },
-                                onClick = actions.onClearBackground
-                            )
-                        }
                     }
 
                     KsuIsValid {

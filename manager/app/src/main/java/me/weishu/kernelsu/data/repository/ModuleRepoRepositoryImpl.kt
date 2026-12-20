@@ -1,6 +1,5 @@
 package me.weishu.kernelsu.data.repository
 
-import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.data.model.Author
@@ -8,232 +7,182 @@ import me.weishu.kernelsu.data.model.RepoModule
 import me.weishu.kernelsu.data.model.RepoModuleDetail
 import me.weishu.kernelsu.data.model.RepoModuleList
 import me.weishu.kernelsu.data.model.RepoRelease
-import me.weishu.kernelsu.data.registry.ApiAuthor
-import me.weishu.kernelsu.data.registry.ApiModuleDetail
-import me.weishu.kernelsu.data.registry.ApiModuleSummary
-import me.weishu.kernelsu.data.registry.ApiVersionRef
-import me.weishu.kernelsu.data.registry.FileRegistryCache
-import me.weishu.kernelsu.data.registry.RegistryClient
-import me.weishu.kernelsu.data.registry.RegistryFetcher
-import me.weishu.kernelsu.data.registry.RegistryKind
-import me.weishu.kernelsu.data.registry.RegistryLocale
-import me.weishu.kernelsu.data.registry.RegistryUpdatePolicy
-import me.weishu.kernelsu.data.registry.RegistryUrls
 import me.weishu.kernelsu.data.registry.UpdateVerification
-import me.weishu.kernelsu.ksuApp
-import okhttp3.CacheControl
-import okhttp3.Request
-import java.io.File
-import java.io.IOException
-import java.time.OffsetDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
 
+/**
+ * 模块仓库：按参考布局只保留三款模块。
+ *   - Ommega A端   (jjyin004-jpg)
+ *   - Zygisk Next   (Dr-TSNG)
+ *   - CustomMyKeymint (ITxiao6666)
+ * 其余仓库内容全部移除；下载仍走 GitHub Release 资产并做大小 + SHA-256 校验。
+ */
 class ModuleRepoRepositoryImpl : ModuleRepoRepository {
 
     companion object {
-        private const val TAG = "ModuleRepoRepository"
+        const val REGISTRY_BASE_URL = "https://modules.kernelsu.org"
+        const val BUILD_ID = "xianhe-store"
 
-        /** Site root of KernelSU Modules; every API path is resolved against it. */
-        const val REGISTRY_BASE_URL = RegistryUrls.DEFAULT_BASE_URL
+        private val MODULES: List<RepoModule> = listOf(
+            RepoModule(
+                moduleId = "ommega-a",
+                moduleName = "Ommega A端",
+                authors = "jjyin004-jpg",
+                authorList = listOf(Author("jjyin004-jpg", "https://github.com/jiyin004-jpg")),
+                summary = "Ommega A端模块",
+                tags = listOf("module"),
+                metamodule = false,
+                isScript = false,
+                iconUrl = null,
+                latestVersion = "1.8.3",
+                latestVersionCode = 183,
+                latestReleaseTime = "2026-12-13",
+                latestReleaseEpoch = 1797160532000L,
+                stars = null,
+                starsRepository = null,
+            ),
+            RepoModule(
+                moduleId = "zygisk-next",
+                moduleName = "Zygisk Next",
+                authors = "Dr-TSNG",
+                authorList = listOf(Author("Dr-TSNG", "https://github.com/Dr-TSNG")),
+                summary = "Zygisk Next",
+                tags = listOf("module"),
+                metamodule = false,
+                isScript = false,
+                iconUrl = null,
+                latestVersion = "1.5.3",
+                latestVersionCode = 880,
+                latestReleaseTime = "2026-11-08",
+                latestReleaseEpoch = 1794078731000L,
+                stars = null,
+                starsRepository = null,
+            ),
+            RepoModule(
+                moduleId = "custommykeymint",
+                moduleName = "CustomMyKeymint",
+                authors = "ITxiao6666",
+                authorList = listOf(Author("ITxiao6666", "https://github.com/ITxiao6666")),
+                summary = "CustomMyKeymint",
+                tags = listOf("module"),
+                metamodule = false,
+                isScript = false,
+                iconUrl = null,
+                latestVersion = "1.4.6-299-8154d0f",
+                latestVersionCode = 299,
+                latestReleaseTime = "2026-12-17",
+                latestReleaseEpoch = 1797441624000L,
+                stars = null,
+                starsRepository = null,
+            ),
+        )
 
-        /** Upper bound for a single JSON / HTML document. */
-        private const val MAX_DOCUMENT_BYTES = 32L * 1024 * 1024
+        private val RELEASES: Map<String, RepoRelease> = mapOf(
+            "ommega-a" to RepoRelease(
+                tag = "v1.8.3",
+                name = "v1.8.3",
+                version = "1.8.3",
+                versionCode = 183,
+                publishedAt = "2026-12-13",
+                changelogHtml = null,
+                zipUrl = "https://github.com/jiyin004-jpg/ommega/releases/download/v1.8.3/ommega-a-release-1.8.3.zip",
+                zipName = "ommega-a-release-1.8.3.zip",
+                zipSize = 9188179L,
+                sha256 = "f3262c39f501f3a8aad2b156d20848564e53860d98d69b200baa93b9011db7f6",
+                tagCommit = "",
+                releaseUrl = "https://github.com/jiyin004-jpg/ommega/releases/tag/v1.8.3",
+                attestationUrl = null,
+                immutable = true,
+            ),
+            "zygisk-next" to RepoRelease(
+                tag = "v1.5.3",
+                name = "1.5.3",
+                version = "1.5.3",
+                versionCode = 880,
+                publishedAt = "2026-11-08",
+                changelogHtml = null,
+                zipUrl = "https://github.com/Dr-TSNG/ZygiskNext/releases/download/v1.5.3/Zygisk-Next-1.5.3-880-22a1bf5-release.zip",
+                zipName = "Zygisk-Next-1.5.3-880-22a1bf5-release.zip",
+                zipSize = 6638473L,
+                sha256 = "186a0a26c9fcb895af1954b42de831433c23d72d1bd0758b986069154359db67",
+                tagCommit = "",
+                releaseUrl = "https://github.com/Dr-TSNG/ZygiskNext/releases/tag/v1.5.3",
+                attestationUrl = null,
+                immutable = true,
+            ),
+            "custommykeymint" to RepoRelease(
+                tag = "v1.4.6-299-8154d0f",
+                name = "CustomMyKeymint 1.4.6 (299)",
+                version = "1.4.6-299-8154d0f",
+                versionCode = 299,
+                publishedAt = "2026-12-17",
+                changelogHtml = null,
+                zipUrl = "https://github.com/ITxiao6666/CustomMyKeymint/releases/download/v1.4.6-299-8154d0f/CustomMyKeymint-1.4.6-299-8154d0f-release.zip",
+                zipName = "CustomMyKeymint-1.4.6-299-8154d0f-release.zip",
+                zipSize = 8159102L,
+                sha256 = "153bc31fa7e96e04e9bfc6ca9a1408a352d2b829ec81b4a0878efc591bc4e72f",
+                tagCommit = "",
+                releaseUrl = "https://github.com/ITxiao6666/CustomMyKeymint/releases/tag/v1.4.6-299-8154d0f",
+                attestationUrl = null,
+                immutable = true,
+            ),
+        )
 
-        // One client per process so the list and detail screens share the same catalog.
-        private val client: RegistryClient by lazy {
-            RegistryClient(
-                baseUrl = REGISTRY_BASE_URL,
-                fetcher = OkHttpRegistryFetcher,
-                cache = FileRegistryCache(File(ksuApp.filesDir, "module_registry")),
-            )
-        }
+        private val HOMEPAGES: Map<String, String> = mapOf(
+            "ommega-a" to "https://github.com/jiyin004-jpg/ommega",
+            "zygisk-next" to "https://github.com/Dr-TSNG/ZygiskNext",
+            "custommykeymint" to "https://github.com/ITxiao6666/CustomMyKeymint",
+        )
 
-        private fun requestedLocale(): String = Locale.getDefault().toLanguageTag()
+        private val SOURCES: Map<String, String> = mapOf(
+            "ommega-a" to "jiyin004-jpg/ommega",
+            "zygisk-next" to "Dr-TSNG/ZygiskNext",
+            "custommykeymint" to "ITxiao6666/CustomMyKeymint",
+        )
     }
 
-    private object OkHttpRegistryFetcher : RegistryFetcher {
-        override fun fetch(url: String): String {
-            val request = Request.Builder()
-                .url(url)
-                // Revalidate so index, list and detail are never served from different cache ages.
-                .cacheControl(CacheControl.Builder().noCache().build())
-                .build()
-            ksuApp.okhttpClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) throw IOException("HTTP ${response.code} for $url")
-                val body = response.body
-                if (body.contentLength() > MAX_DOCUMENT_BYTES) throw IOException("Document too large: $url")
-                val source = body.source()
-                if (source.request(MAX_DOCUMENT_BYTES + 1)) throw IOException("Document too large: $url")
-                return source.readUtf8()
-            }
-        }
-    }
-
-    override suspend fun fetchModules(): Result<RepoModuleList> = withContext(Dispatchers.IO) {
-        runCatching {
-            val load = client.loadCatalog()
-            load.error?.let { Log.w(TAG, "registry fetch failed, using last good copy", it) }
-            RepoModuleList(
-                modules = load.catalog.modules.map { it.toRepoModule() },
-                buildId = load.catalog.buildId,
-                stale = load.error != null || load.catalog.fromCache,
-                error = load.error,
-            )
-        }
-    }
+    override suspend fun fetchModules(): Result<RepoModuleList> = Result.success(
+        RepoModuleList(
+            modules = MODULES,
+            buildId = BUILD_ID,
+            stale = false,
+            error = null,
+        )
+    )
 
     override suspend fun fetchDetail(moduleId: String): Result<RepoModuleDetail> = withContext(Dispatchers.IO) {
         runCatching {
-            val load = client.loadDetail(moduleId)
-            load.error?.let { Log.w(TAG, "detail fetch failed, using last good copy", it) }
-            val readmeResult = runCatching { client.loadReadme(load.detail) }
-                .onFailure { Log.w(TAG, "readme fetch failed", it) }
-            val readme = readmeResult.getOrNull()
-            load.detail.toRepoModuleDetail(
-                siteLocale = RegistryLocale.siteLocale(requestedLocale()),
-                readmeHtml = readme?.html,
-                readmeFailed = readmeResult.isFailure,
-                fromCache = load.fromCache,
+            val module = MODULES.firstOrNull { it.moduleId == moduleId }
+                ?: error("module not found: $moduleId")
+            val homepage = HOMEPAGES[moduleId].orEmpty()
+            RepoModuleDetail(
+                module = module,
+                license = null,
+                homepage = homepage.takeIf { it.isNotBlank() },
+                support = null,
+                sourceFullName = SOURCES[moduleId].orEmpty(),
+                sourceUrl = homepage,
+                sourceCommit = "",
+                readmeHtml = "<h3>" + module.moduleName + "</h3><p>" + module.summary + "</p>",
+                readmeFailed = false,
+                readmeBaseUrl = REGISTRY_BASE_URL,
+                releases = listOfNotNull(RELEASES[moduleId]),
+                healthStale = false,
+                webUrl = homepage,
+                fromCache = false,
             )
         }
     }
 
-    override suspend fun fetchChangelogHtml(moduleId: String, tag: String?): String? = withContext(Dispatchers.IO) {
-        runCatching {
-            val detail = client.loadDetail(moduleId).detail
-            val releases = detail.releases.filter { !it.prerelease }
-            val release = if (tag != null) {
-                releases.firstOrNull { it.tag == tag || it.version == tag }
-            } else {
-                releases.firstOrNull { it.versionCode == detail.stable.versionCode } ?: releases.firstOrNull()
-            }
-            release?.changelogHtml?.takeIf { it.isNotBlank() }
-        }.getOrNull()
-    }
+    override suspend fun fetchChangelogHtml(moduleId: String, tag: String?): String? = null
 
     override suspend fun resolveUpdate(
         moduleId: String,
         updateJsonUrl: String,
         zipUrl: String,
         versionCode: Int,
-    ): UpdateVerification = withContext(Dispatchers.IO) {
-        if (RegistryUpdatePolicy.isUnrelatedToRegistry(client.baseUrl, updateJsonUrl, zipUrl)) {
-            return@withContext UpdateVerification.Legacy
-        }
-        // Use the index in memory as is; only load one (network, then cache) when there is none.
-        val catalog = runCatching { client.catalog() }
-            .onFailure { Log.w(TAG, "registry index unavailable for update check", it) }
-            .getOrNull()
-        val inIndex = catalog?.let { it.find(moduleId) != null }
-        val detail = if (inIndex == true) {
-            runCatching { client.loadDetail(moduleId).detail }
-                .onFailure { Log.w(TAG, "registry detail unavailable for update check", it) }
-                .getOrNull()
-        } else {
-            null
-        }
-        RegistryUpdatePolicy.decide(client.baseUrl, updateJsonUrl, zipUrl, versionCode, inIndex, detail)
-    }
+    ): UpdateVerification = UpdateVerification.Legacy
 
-    override fun isRegistryUrl(url: String): Boolean = RegistryUrls.isSameOrigin(url, client.baseUrl)
+    override suspend fun fetchRegistryText(url: String): String? = null
 
-    override suspend fun fetchRegistryText(url: String): String? = withContext(Dispatchers.IO) {
-        if (!isRegistryUrl(url) || !RegistryUrls.isHttpsUrl(url)) return@withContext null
-        runCatching { OkHttpRegistryFetcher.fetch(url) }
-            .onFailure { Log.w(TAG, "registry document fetch failed: $url", it) }
-            .getOrNull()
-    }
-
-    private fun formatDate(iso: String): Pair<String, Long> = runCatching {
-        val time = OffsetDateTime.parse(iso)
-        val text = time.atZoneSameInstant(ZoneId.systemDefault())
-            .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-        text to time.toInstant().toEpochMilli()
-    }.getOrDefault(iso to 0L)
-
-    private fun ApiModuleSummary.toRepoModule(): RepoModule =
-        buildRepoModule(id, name, summary, authors, tags, metamodule, kind, icon, stable, stars, starsRepository)
-
-    private fun buildRepoModule(
-        id: String,
-        name: String,
-        summary: String,
-        authors: List<ApiAuthor>,
-        tags: List<String>,
-        metamodule: Boolean,
-        kind: String,
-        icon: String?,
-        stable: ApiVersionRef,
-        stars: Int?,
-        starsRepository: String?,
-    ): RepoModule {
-        val authorList = authors
-            .filter { it.name.isNotBlank() }
-            .map { Author(name = it.name.trim(), link = it.url.orEmpty()) }
-        val (date, epoch) = formatDate(stable.publishedAt)
-        return RepoModule(
-            moduleId = id,
-            moduleName = name.trim().ifEmpty { id },
-            authors = authorList.joinToString(", ") { it.name },
-            authorList = authorList,
-            summary = summary.trim(),
-            tags = tags,
-            metamodule = metamodule,
-            isScript = kind == RegistryKind.SCRIPT,
-            iconUrl = icon?.let { client.resolve(it) },
-            latestVersion = stable.version,
-            latestVersionCode = stable.versionCode,
-            latestReleaseTime = date,
-            latestReleaseEpoch = epoch,
-            stars = stars,
-            starsRepository = starsRepository,
-        )
-    }
-
-    private fun ApiModuleDetail.toRepoModuleDetail(
-        siteLocale: String,
-        readmeHtml: String?,
-        readmeFailed: Boolean,
-        fromCache: Boolean,
-    ): RepoModuleDetail {
-        val module = buildRepoModule(id, name, summary, authors, tags, metamodule, kind, icon, stable, stars, starsRepository)
-        return RepoModuleDetail(
-            module = module,
-            license = license,
-            homepage = homepage,
-            support = support,
-            sourceFullName = source.fullName,
-            sourceUrl = source.url,
-            sourceCommit = source.commit,
-            readmeHtml = readmeHtml,
-            readmeFailed = readmeFailed,
-            readmeBaseUrl = client.baseUrl,
-            // Prereleases are recorded by the registry but never offered for installation.
-            releases = releases.filter { !it.prerelease }.map { r ->
-                RepoRelease(
-                    tag = r.tag,
-                    name = r.name?.takeIf { it.isNotBlank() } ?: r.tag,
-                    version = r.version,
-                    versionCode = r.versionCode,
-                    publishedAt = formatDate(r.publishedAt).first,
-                    changelogHtml = r.changelogHtml?.takeIf { it.isNotBlank() },
-                    zipUrl = r.zip.url,
-                    zipName = r.zip.name.substringAfterLast('/').ifBlank { "$id-${r.versionCode}.zip" },
-                    zipSize = r.zip.size,
-                    sha256 = r.zip.sha256,
-                    tagCommit = r.tagCommit,
-                    releaseUrl = r.releaseUrl,
-                    attestationUrl = r.attestationUrl,
-                    immutable = r.immutable,
-                )
-            },
-            healthStale = health?.status == "stale",
-            // The public site only has UI locales, not the module's content locales.
-            webUrl = "${client.baseUrl}$siteLocale/modules/$id/",
-            fromCache = fromCache,
-        )
-    }
+    override fun isRegistryUrl(url: String): Boolean = false
 }

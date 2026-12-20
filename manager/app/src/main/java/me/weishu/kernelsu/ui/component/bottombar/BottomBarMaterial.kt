@@ -21,6 +21,10 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -49,11 +53,11 @@ fun BottomBarMaterial(navigationBadge: NavigationBadgeState) {
     val mainPagerState = LocalMainPagerState.current
 
     val items = listOf(
-        Triple(R.string.home, Icons.Filled.Home, Icons.Outlined.Home),
-        Triple(R.string.superuser, Icons.Filled.Shield, Icons.Outlined.Shield),
-        Triple(R.string.module, Icons.Filled.Extension, Icons.Outlined.Extension),
-        Triple(R.string.terminal, Icons.Filled.Terminal, Icons.Outlined.Terminal),
-        Triple(R.string.settings, Icons.Filled.Settings, Icons.Outlined.Settings)
+        Triple(R.string.home, R.drawable.fatfish_home, R.drawable.fatfish_home),
+        Triple(R.string.superuser, R.drawable.fatfish_user, R.drawable.fatfish_user),
+        Triple(R.string.module, R.drawable.fatfish_module, R.drawable.fatfish_module),
+        Triple(R.string.terminal, R.drawable.fatfish_terminal, R.drawable.fatfish_terminal),
+        Triple(R.string.settings, R.drawable.fatfish_settings, R.drawable.fatfish_settings)
     )
 
     // 悬浮玻璃条：外层留边让底栏浮起来，内层半透明圆角 + 投影。
@@ -89,10 +93,10 @@ fun BottomBarMaterial(navigationBadge: NavigationBadgeState) {
                             }
                         },
                         icon = {
-                            NavigationIconWithBadge(
-                                icon = if (selected) selectedIcon else unselectedIcon,
+                            Image(
+                                painter = painterResource(if (selected) selectedIcon else unselectedIcon),
                                 contentDescription = stringResource(label),
-                                badge = badgeFor(index, navigationBadge),
+                                modifier = Modifier.size(24.dp).alpha(if (selected) 1f else 0.58f),
                             )
                         },
                         label = {

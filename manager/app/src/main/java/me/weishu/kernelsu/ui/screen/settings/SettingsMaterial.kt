@@ -183,61 +183,7 @@ fun SettingPagerMaterial(
                 }
             )
 
-            // 自定义背景图
-            val backgroundItem = stringResource(id = R.string.settings_background)
-            val hasBackground = uiState.nightBackgroundUri.isNotBlank()
-            SegmentedColumn(
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 13.dp),
-                content = buildList {
-                    add {
-                        SegmentedListItem(
-                            onClick = actions.onPickBackground,
-                            headlineContent = { Text(backgroundItem) },
-                            supportingContent = {
-                                Text(
-                                    if (hasBackground) {
-                                        android.net.Uri.decode(uiState.nightBackgroundUri)
-                                            .substringAfterLast('/')
-                                            .ifBlank { stringResource(id = R.string.settings_background_set) }
-                                    } else {
-                                        stringResource(id = R.string.settings_background_summary)
-                                    }
-                                )
-                            },
-                            leadingContent = { Icon(Icons.Filled.Image, backgroundItem) },
-                            trailingContent = {
-                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
-                            }
-                        )
-                    }
-                    if (hasBackground) {
-                        add {
-                            SegmentedListItem(
-                                onClick = actions.onClearBackground,
-                                headlineContent = {
-                                    Text(stringResource(id = R.string.settings_background_clear))
-                                },
-                                leadingContent = {
-                                    Icon(
-                                        Icons.Filled.HideImage,
-                                        stringResource(id = R.string.settings_background_clear)
-                                    )
-                                }
-                            )
-                        }
-                    }
-                }
-            )
 
-                    // 三个可调项
-                    SliderPreference(
-                        title = stringResource(id = R.string.settings_bg_intensity),
-                        summary = stringResource(id = R.string.settings_bg_intensity_summary),
-                        value = uiState.backgroundIntensity,
-                        range = 0f..1f,
-                        format = { "${(it * 100).toInt()}%" },
-                        onChange = actions.onSetBackgroundIntensity,
-                    )
                     SliderPreference(
                         title = stringResource(id = R.string.settings_ui_opacity),
                         summary = stringResource(id = R.string.settings_ui_opacity_summary),
@@ -245,14 +191,6 @@ fun SettingPagerMaterial(
                         range = 0.05f..1f,
                         format = { "${(it * 100).toInt()}%" },
                         onChange = actions.onSetUiOpacity,
-                    )
-                    SliderPreference(
-                        title = stringResource(id = R.string.settings_snow_speed),
-                        summary = stringResource(id = R.string.settings_snow_speed_summary),
-                        value = uiState.snowSpeed,
-                        range = 0.2f..3f,
-                        format = { String.format("%.1fx", it) },
-                        onChange = actions.onSetSnowSpeed,
                     )
 
             val profileTemplate = stringResource(id = R.string.settings_profile_template)
