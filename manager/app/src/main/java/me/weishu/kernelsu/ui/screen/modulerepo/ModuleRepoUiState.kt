@@ -129,7 +129,6 @@ data class ModuleRepoDetailUiState(
     val notInIndex: Boolean,
     val loadFailed: Boolean,
     val installedVersionCode: Int?,
-    val moduleInstallAllowed: Boolean,
     /** Last local run, for scripts. */
     val lastRun: ScriptRunRecord? = null,
 ) {
@@ -137,7 +136,7 @@ data class ModuleRepoDetailUiState(
 
     /** One-shot script: releases are run, not installed. */
     val isScript: Boolean get() = detail?.module?.isScript ?: module.script
-    val canInstall: Boolean get() = detail != null && !notInIndex && (isScript || moduleInstallAllowed)
+    val canInstall: Boolean get() = detail != null && !notInIndex
 }
 
 @Immutable

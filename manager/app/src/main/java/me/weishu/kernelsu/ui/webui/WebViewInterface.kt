@@ -44,7 +44,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.CompletableFuture
 
 class WebViewInterface(private val state: WebUIState) {
@@ -171,11 +170,7 @@ class WebViewInterface(private val state: WebUIState) {
                 }
             }
         }.whenComplete { _, _ ->
-            try {
-                shell.close()
-            } catch (error: IOException) {
-                Log.w("WebViewInterface", "Could not close WebUI shell", error)
-            }
+            runCatching { shell.close() }
         }
     }
 

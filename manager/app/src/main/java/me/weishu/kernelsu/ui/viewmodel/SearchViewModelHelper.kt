@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 import me.weishu.kernelsu.ui.component.SearchStatus
 import kotlin.time.Duration.Companion.milliseconds
 
-internal const val SEARCH_DEBOUNCE_MILLIS = 150L
+private const val SEARCH_DEBOUNCE_MILLIS = 150L
 
 @OptIn(FlowPreview::class)
 fun CoroutineScope.launchSearchQueryCollector(

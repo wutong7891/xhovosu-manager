@@ -307,11 +307,7 @@ class DownloadService : Service() {
             )
         }
         val root = registryStoreRoot()
-        try {
-            RegistryDownloadStore.cleanup(root, REGISTRY_DOWNLOAD_MAX_AGE_MS)
-        } catch (error: SecurityException) {
-            Log.w("DownloadService", "Could not clean up old registry downloads", error)
-        }
+        runCatching { RegistryDownloadStore.cleanup(root, REGISTRY_DOWNLOAD_MAX_AGE_MS) }
         val call = registryClient().newCall(Request.Builder().url(url).build())
         activeCalls[id] = call
         ensureActive()

@@ -29,7 +29,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import me.weishu.kernelsu.ui.component.rememberControlledTextFieldState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
@@ -50,7 +49,6 @@ fun EditText(
     rightActionColor: BasicComponentColors = EditTextDefaults.rightActionColors(),
     isError: Boolean = false,
 ) {
-    val field = rememberControlledTextFieldState(value, onValueChange)
     val interactionSource = remember { MutableInteractionSource() }
     val coroutineScope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
@@ -87,7 +85,10 @@ fun EditText(
                     )
                 }
                 BasicTextField(
-                    state = field,
+                    value = value,
+                    onValueChange = {
+                        onValueChange(it)
+                    },
                     modifier = Modifier
                         .focusRequester(focusRequester)
                         .semantics {
@@ -108,18 +109,21 @@ fun EditText(
                     keyboardOptions = keyboardOptions,
                     cursorBrush = SolidColor(colorScheme.primary),
                     interactionSource = interactionSource,
-                    decorator = { innerTextField ->
-                        Box(contentAlignment = Alignment.CenterEnd) {
-                            Text(
-                                text = if (field.text.isEmpty()) textHint else "",
-                                color = rightActionColor.color(enabled),
-                                textAlign = TextAlign.End,
-                                softWrap = false,
-                                maxLines = 1
-                            )
-                            innerTextField()
+                    decorationBox =
+                        @Composable { innerTextField ->
+                            Box(
+                                contentAlignment = Alignment.CenterEnd
+                            ) {
+                                Text(
+                                    text = if (value.isEmpty()) textHint else "",
+                                    color = rightActionColor.color(enabled),
+                                    textAlign = TextAlign.End,
+                                    softWrap = false,
+                                    maxLines = 1
+                                )
+                                innerTextField()
+                            }
                         }
-                    }
                 )
             }
         ) { measurables, constraints ->

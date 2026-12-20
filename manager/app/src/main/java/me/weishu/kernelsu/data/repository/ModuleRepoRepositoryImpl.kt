@@ -1,7 +1,6 @@
 package me.weishu.kernelsu.data.repository
 
 import android.util.Log
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.data.model.Author
@@ -22,7 +21,6 @@ import me.weishu.kernelsu.data.registry.RegistryUpdatePolicy
 import me.weishu.kernelsu.data.registry.RegistryUrls
 import me.weishu.kernelsu.data.registry.UpdateVerification
 import me.weishu.kernelsu.ksuApp
-import me.weishu.kernelsu.ui.util.readBody
 import okhttp3.CacheControl
 import okhttp3.Request
 import java.io.File
@@ -57,17 +55,19 @@ class ModuleRepoRepositoryImpl : ModuleRepoRepository {
     }
 
     private object OkHttpRegistryFetcher : RegistryFetcher {
-        override suspend fun fetch(url: String): String {
+        override fun fetch(url: String): String {
             val request = Request.Builder()
                 .url(url)
                 // Revalidate so index, list and detail are never served from different cache ages.
                 .cacheControl(CacheControl.Builder().noCache().build())
                 .build()
-            return ksuApp.okhttpClient.newCall(request).readBody { body ->
+            ksuApp.okhttpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("HTTP ${response.code} for $url")
+                val body = response.body
                 if (body.contentLength() > MAX_DOCUMENT_BYTES) throw IOException("Document too large: $url")
                 val source = body.source()
                 if (source.request(MAX_DOCUMENT_BYTES + 1)) throw IOException("Document too large: $url")
-                source.readUtf8()
+                return source.readUtf8()
             }
         }
     }
@@ -82,7 +82,7 @@ class ModuleRepoRepositoryImpl : ModuleRepoRepository {
                 stale = load.error != null || load.catalog.fromCache,
                 error = load.error,
             )
-        }.onFailure { if (it is CancellationException) throw it }
+        }
     }
 
     override suspend fun fetchDetail(moduleId: String): Result<RepoModuleDetail> = withContext(Dispatchers.IO) {
@@ -90,10 +90,7 @@ class ModuleRepoRepositoryImpl : ModuleRepoRepository {
             val load = client.loadDetail(moduleId)
             load.error?.let { Log.w(TAG, "detail fetch failed, using last good copy", it) }
             val readmeResult = runCatching { client.loadReadme(load.detail) }
-                .onFailure {
-                    if (it is CancellationException) throw it
-                    Log.w(TAG, "readme fetch failed", it)
-                }
+                .onFailure { Log.w(TAG, "readme fetch failed", it) }
             val readme = readmeResult.getOrNull()
             load.detail.toRepoModuleDetail(
                 siteLocale = RegistryLocale.siteLocale(requestedLocale()),
@@ -101,7 +98,7 @@ class ModuleRepoRepositoryImpl : ModuleRepoRepository {
                 readmeFailed = readmeResult.isFailure,
                 fromCache = load.fromCache,
             )
-        }.onFailure { if (it is CancellationException) throw it }
+        }
     }
 
     override suspend fun fetchChangelogHtml(moduleId: String, tag: String?): String? = withContext(Dispatchers.IO) {
@@ -114,7 +111,7 @@ class ModuleRepoRepositoryImpl : ModuleRepoRepository {
                 releases.firstOrNull { it.versionCode == detail.stable.versionCode } ?: releases.firstOrNull()
             }
             release?.changelogHtml?.takeIf { it.isNotBlank() }
-        }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+        }.getOrNull()
     }
 
     override suspend fun resolveUpdate(
@@ -128,18 +125,12 @@ class ModuleRepoRepositoryImpl : ModuleRepoRepository {
         }
         // Use the index in memory as is; only load one (network, then cache) when there is none.
         val catalog = runCatching { client.catalog() }
-            .onFailure {
-                if (it is CancellationException) throw it
-                Log.w(TAG, "registry index unavailable for update check", it)
-            }
+            .onFailure { Log.w(TAG, "registry index unavailable for update check", it) }
             .getOrNull()
         val inIndex = catalog?.let { it.find(moduleId) != null }
         val detail = if (inIndex == true) {
             runCatching { client.loadDetail(moduleId).detail }
-                .onFailure {
-                    if (it is CancellationException) throw it
-                    Log.w(TAG, "registry detail unavailable for update check", it)
-                }
+                .onFailure { Log.w(TAG, "registry detail unavailable for update check", it) }
                 .getOrNull()
         } else {
             null
@@ -152,10 +143,7 @@ class ModuleRepoRepositoryImpl : ModuleRepoRepository {
     override suspend fun fetchRegistryText(url: String): String? = withContext(Dispatchers.IO) {
         if (!isRegistryUrl(url) || !RegistryUrls.isHttpsUrl(url)) return@withContext null
         runCatching { OkHttpRegistryFetcher.fetch(url) }
-            .onFailure {
-                if (it is CancellationException) throw it
-                Log.w(TAG, "registry document fetch failed: $url", it)
-            }
+            .onFailure { Log.w(TAG, "registry document fetch failed: $url", it) }
             .getOrNull()
     }
 

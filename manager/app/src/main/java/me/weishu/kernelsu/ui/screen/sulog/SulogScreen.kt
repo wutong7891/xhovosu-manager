@@ -42,7 +42,7 @@ fun SulogScreen() {
         selectedFilters = uiState.selectedFilters,
         files = uiState.files,
         selectedFilePath = uiState.selectedFilePath,
-        browseEntries = uiState.browseEntries,
+        entries = uiState.entries,
         visibleEntries = uiState.visibleEntries,
         errorMessage = uiState.errorMessage,
     )

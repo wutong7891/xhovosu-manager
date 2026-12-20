@@ -36,12 +36,12 @@ interface ConfirmDialogVisuals : Parcelable {
     val confirm: String?
     val dismiss: String?
 
-    /** Registry-hosted content whose images are restricted to the registry origin. */
+    /** Registry-hosted content: rendered with JavaScript off and network locked to the registry. */
     val isRestricted: Boolean get() = false
 }
 
 @Parcelize
-internal data class ConfirmDialogVisualsImpl(
+private data class ConfirmDialogVisualsImpl(
     override val title: String,
     override val content: String?,
     override val isMarkdown: Boolean,

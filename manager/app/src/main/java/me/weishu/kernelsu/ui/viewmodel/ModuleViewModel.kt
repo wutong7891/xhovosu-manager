@@ -4,28 +4,23 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.model.Module
@@ -45,7 +40,6 @@ import me.weishu.kernelsu.ui.screen.module.ModuleEffect
 import me.weishu.kernelsu.ui.screen.module.ModuleUiState
 import me.weishu.kernelsu.ui.util.PinyinUtil
 import me.weishu.kernelsu.ui.util.hasMagisk
-import me.weishu.kernelsu.ui.util.readBody
 import okhttp3.Request
 import java.text.Collator
 import java.util.Locale
@@ -58,16 +52,11 @@ class ModuleViewModel(
     private val repo: ModuleRepository = ModuleRepositoryImpl(),
     private val settingsRepo: SettingsRepository = SettingsRepositoryImpl(),
     private val registryRepo: ModuleRepoRepository = ModuleRepoRepositoryImpl(),
-    private val listDispatcher: CoroutineDispatcher = Dispatchers.Default,
-    private val elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
 ) : ViewModel() {
 
     companion object {
         private const val TAG = "ModuleViewModel"
-        private const val UPDATE_RETRY_INTERVAL_MILLIS = 60_000L
     }
-
-    enum class UpdateCheck { Skip, Background, Await, Force }
 
     private data class ModuleUpdateSignature(
         val updateJson: String,
@@ -77,15 +66,9 @@ class ModuleViewModel(
         val remove: Boolean
     )
 
-    private data class ModuleUpdateCheckResult(
+    private data class ModuleUpdateCache(
         val signature: ModuleUpdateSignature,
-        val retryAt: Long?,
-    )
-
-    private class ModuleUpdateRequest(
-        val module: Module,
-        val signature: ModuleUpdateSignature,
-        val result: Deferred<ModuleUpdateInfo?>,
+        val info: ModuleUpdateInfo
     )
 
     private val _uiState = MutableStateFlow(ModuleUiState())
@@ -95,69 +78,56 @@ class ModuleViewModel(
     private val _moduleEvent = Channel<ModuleEffect>(Channel.BUFFERED)
     val moduleEvent: Flow<ModuleEffect> = _moduleEvent.receiveAsFlow()
 
-    // Serialize list snapshots, computation and publication across refresh, sorting and search.
-    private val listMutex = Mutex()
-    private val updateChecks = mutableMapOf<String, ModuleUpdateCheckResult>()
-
-    // Entries are invalidated when a changed module list is published.
-    private val updateInfoInFlight = mutableMapOf<String, ModuleUpdateRequest>()
+    private val updateInfoMutex = Mutex()
+    private var updateInfoCache: MutableMap<String, ModuleUpdateCache> = mutableMapOf()
+    private val updateInfoInFlight = mutableSetOf<String>()
+    private val searchQuery = MutableStateFlow("")
 
     private var fetchJob: Job? = null
-    private var searchJob: Job? = null
-    private var confirmationJob: Job? = null
-    private var appliedSearchText = ""
 
-    private var refreshVersion = 0L
-    private var loadedRefreshVersion = 0L
+    var isNeedRefresh = false
+        private set
 
-    val isNeedRefresh: Boolean
-        get() = refreshVersion != loadedRefreshVersion
-
-    fun markNeedRefresh() {
-        refreshVersion++
+    init {
+        viewModelScope.launchSearchQueryCollector(searchQuery, ::applySearchText)
     }
 
-    fun refreshOnResume() {
-        val state = _uiState.value
-        val needsRefresh = isNeedRefresh
-        if (state.isRefreshing && !needsRefresh) return
-
-        val reload = !state.hasLoaded || needsRefresh
-        fetchModuleList(updateCheck = if (reload) UpdateCheck.Await else UpdateCheck.Background, resort = reload)
+    fun markNeedRefresh() {
+        isNeedRefresh = true
     }
 
     fun initializePreferences() {
-        viewModelScope.launch { publishModuleList() }
+        _uiState.update {
+            it.copy(
+                checkModuleUpdate = settingsRepo.checkModuleUpdate,
+                sortEnabledFirst = settingsRepo.moduleSortEnabledFirst,
+                sortActionFirst = settingsRepo.moduleSortActionFirst,
+            )
+        }
+        updateModuleList()
     }
 
     fun toggleSortActionFirst() {
-        settingsRepo.moduleSortActionFirst = !settingsRepo.moduleSortActionFirst
-        initializePreferences()
+        val newValue = !_uiState.value.sortActionFirst
+        settingsRepo.moduleSortActionFirst = newValue
+        _uiState.update { it.copy(sortActionFirst = newValue) }
+        updateModuleList()
     }
 
     fun toggleSortEnabledFirst() {
-        settingsRepo.moduleSortEnabledFirst = !settingsRepo.moduleSortEnabledFirst
-        initializePreferences()
+        val newValue = !_uiState.value.sortEnabledFirst
+        settingsRepo.moduleSortEnabledFirst = newValue
+        _uiState.update { it.copy(sortEnabledFirst = newValue) }
+        updateModuleList()
     }
 
     fun refreshEnvironmentState() {
         viewModelScope.launch {
             val magiskInstalled = withContext(Dispatchers.IO) { hasMagisk() }
             val isSafeMode = Natives.isSafeMode
-            if (magiskInstalled) {
-                searchJob?.cancel()
-                searchJob = null
-                appliedSearchText = ""
-            }
             _uiState.update {
                 it.copy(
                     magiskInstalled = magiskInstalled,
-                    searchStatus = if (magiskInstalled) it.searchStatus.copy(
-                        searchText = "",
-                        current = SearchStatus.Status.COLLAPSED,
-                        resultStatus = SearchStatus.ResultStatus.DEFAULT,
-                    ) else it.searchStatus,
-                    searchResults = if (magiskInstalled) emptyList() else it.searchResults,
                     isSafeMode = isSafeMode,
                 )
             }
@@ -165,25 +135,10 @@ class ModuleViewModel(
     }
 
     fun updateSearchStatus(status: SearchStatus) {
-        if (_uiState.value.magiskInstalled) return
-        val text = status.searchText
-        val textChanged = _uiState.value.searchStatus.searchText != text
-        val cleared = textChanged && text.isEmpty()
-        if (cleared) appliedSearchText = ""
-        _uiState.update { state ->
-            state.copy(
-                searchStatus = status.copy(
-                    resultStatus = if (cleared) SearchStatus.ResultStatus.DEFAULT else state.searchStatus.resultStatus,
-                ),
-                searchResults = if (cleared) emptyList() else state.searchResults,
-            )
-        }
-        if (textChanged) {
-            searchJob?.cancel()
-            searchJob = if (text.isEmpty()) null else viewModelScope.launch {
-                delay(SEARCH_DEBOUNCE_MILLIS.milliseconds)
-                applySearchText(text)
-            }
+        val previous = _uiState.value.searchStatus
+        _uiState.update { it.copy(searchStatus = status) }
+        if (previous.searchText != status.searchText) {
+            searchQuery.value = status.searchText
         }
     }
 
@@ -201,82 +156,72 @@ class ModuleViewModel(
         }
     }
 
-    private suspend fun applySearchText(text: String) = listMutex.withLock {
-        val state = _uiState.value
-        val results = withContext(listDispatcher) { searchModules(state.modules, text, state) }
-        appliedSearchText = text
-        _uiState.update { it.withSearchResults(text, results) }
-    }
-
-    private fun searchModules(modules: List<Module>, text: String, state: ModuleUiState): List<Module> {
-        val matches = filterModules(modules, text)
-        return if (matches.size > 1) matches.sortedWith(moduleComparator(state)) else matches
-    }
-
-    private suspend fun publishModuleList(modules: List<Module>? = null, resort: Boolean = true) = listMutex.withLock {
-        val state = _uiState.value
-        val preferences = state.copy(
-            checkModuleUpdate = settingsRepo.checkModuleUpdate,
-            sortEnabledFirst = settingsRepo.moduleSortEnabledFirst,
-            sortActionFirst = settingsRepo.moduleSortActionFirst,
-        )
-        val sortChanged = preferences.sortEnabledFirst != state.sortEnabledFirst ||
-                preferences.sortActionFirst != state.sortActionFirst
-        if (modules == null && !sortChanged) {
-            if (preferences.checkModuleUpdate != state.checkModuleUpdate) {
-                _uiState.update { it.copy(checkModuleUpdate = preferences.checkModuleUpdate) }
-            }
-            return@withLock
+    private suspend fun applySearchText(text: String) {
+        _uiState.update {
+            it.copy(
+                searchStatus = it.searchStatus.copy(
+                    resultStatus = searchLoadingStatusFor(text)
+                )
+            )
         }
 
-        val newModules = modules ?: state.modules
-        val searchText = appliedSearchText
-        val shouldSort = sortChanged || resort || state.moduleList.isEmpty()
-        val (orderedModules, searchResults) = withContext(listDispatcher) {
-            val ordered = if (shouldSort) {
-                newModules.sortedWith(moduleComparator(preferences))
-            } else {
-                preserveModuleOrder(state.moduleList, newModules)
-            }
-            val matches = filterModules(ordered, searchText)
-            ordered to if (shouldSort) matches else preserveModuleOrder(state.searchResults, matches)
+        if (text.isEmpty()) {
+            updateModuleList()
+            return
         }
-        val updateInfo = if (modules != null && modules != state.modules) {
-            retainCurrentModuleUpdates(modules)
-        } else {
-            _uiState.value.updateInfo
+
+        val result = withContext(Dispatchers.IO) {
+            val state = _uiState.value
+            filterModules(state.modules, text).sortedWith(moduleComparator(state))
         }
 
         _uiState.update {
-            val updated = it.copy(
-                hasLoaded = it.hasLoaded || modules != null,
-                modules = newModules,
-                moduleList = orderedModules,
-                updateInfo = updateInfo,
-                checkModuleUpdate = preferences.checkModuleUpdate,
-                sortEnabledFirst = preferences.sortEnabledFirst,
-                sortActionFirst = preferences.sortActionFirst,
+            it.copy(
+                searchResults = result,
+                searchStatus = it.searchStatus.copy(
+                    resultStatus = searchResultStatusFor(text, result.isEmpty())
+                )
             )
-            // Clearing the search while computing the list must leave the results empty.
-            if (appliedSearchText == searchText) updated.withSearchResults(searchText, searchResults) else updated
         }
     }
 
-    private fun preserveModuleOrder(previous: List<Module>, modules: List<Module>): List<Module> {
-        if (previous.isEmpty() || modules.isEmpty()) return modules
+    private fun updateModuleList(resort: Boolean = true) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val state = _uiState.value
+            val searchText = state.searchStatus.searchText
+            val shorted = (if (resort || state.moduleList.isEmpty()) {
+                state.modules.sortedWith(moduleComparator(state))
+            } else {
+                // Order-preserving reload: keep order, refresh data, drop removed, append new (no re-sort on toggle/uninstall)
+                val byId = state.modules.associateBy { it.id }
+                val existingIds = state.moduleList.mapTo(HashSet()) { it.id }
+                state.moduleList.mapNotNull { byId[it.id] } + state.modules.filter { it.id !in existingIds }
+            })
+                // 🔴 去重必须放在合并之后。
+                //
+                // 上面两条分支都可能把重复 id 带出来：
+                //   · sortedWith 只是排序，不去重
+                //   · filter { it.id !in existingIds } 在 state.modules 本身
+                //     有重复时会把重复项全加进来
+                //
+                // /data/adb/modules 里只要有一个指向 XhDZ 的软链，
+                // KernelSU 就会把 module.prop 读两次，产生两个 id="XhDZ"。
+                // 面具的模块列表用 id 当 LazyColumn 的 key，重复直接抛：
+                //   IllegalArgumentException: Key "XhDZ" was already used
+                // 整个界面崩掉。
+                .distinctBy { it.id }
+            val searchResults = filterModules(shorted, searchText)
 
-        val remaining = modules.associateByTo(LinkedHashMap(modules.size)) { it.id }
-        return buildList(modules.size) {
-            previous.forEach { module -> remaining.remove(module.id)?.let { add(it) } }
-            addAll(remaining.values)
+            _uiState.update {
+                it.copy(
+                    moduleList = shorted,
+                    searchResults = searchResults,
+                    searchStatus = it.searchStatus.copy(
+                        resultStatus = searchResultStatusFor(searchText, searchResults.isEmpty())
+                    )
+                )
+            }
         }
-    }
-
-    private fun ModuleUiState.withSearchResults(text: String, results: List<Module>): ModuleUiState {
-        return copy(
-            searchResults = results,
-            searchStatus = searchStatus.copy(resultStatus = searchResultStatusFor(text, results.isEmpty())),
-        )
     }
 
     private fun moduleComparator(state: ModuleUiState): Comparator<Module> {
@@ -297,45 +242,45 @@ class ModuleViewModel(
                     else -> 1
                 }
             },
+            { if (state.sortEnabledFirst) !it.enabled else 0 },
             { if (state.sortActionFirst) !(it.hasWebUi || it.hasActionScript) else 0 },
         ).thenBy(Collator.getInstance(Locale.getDefault()), Module::id)
     }
 
-    private suspend fun loadModuleList(resort: Boolean): Boolean {
-        val parsedModules = repo.getModules().getOrElse {
-            if (it is CancellationException) throw it
-            Log.e(TAG, "fetchModuleList: ", it)
-            return false
+    suspend fun loadModuleList(resort: Boolean = true) {
+        val parsedModules = withContext(Dispatchers.IO) {
+            repo.getModules().getOrElse {
+                Log.e(TAG, "fetchModuleList: ", it)
+                emptyList()
+            }
         }
 
-        publishModuleList(parsedModules, resort)
-        return true
+        withContext(Dispatchers.Main) {
+            _uiState.update {
+                it.copy(
+                    modules = parsedModules,
+                )
+            }
+            // Trigger recalculation of moduleList
+            updateModuleList(resort)
+            isNeedRefresh = false
+        }
     }
 
-    fun fetchModuleList(updateCheck: UpdateCheck = UpdateCheck.Background, resort: Boolean = true) {
-        val requestedRefreshVersion = refreshVersion
+    fun fetchModuleList(checkUpdate: Boolean = false, resort: Boolean = true) {
         fetchJob?.cancel()
         _uiState.update { it.copy(isRefreshing = true) }
         fetchJob = viewModelScope.launch {
             try {
                 val start = SystemClock.elapsedRealtime()
 
-                if (!loadModuleList(resort)) return@launch
-                loadedRefreshVersion = requestedRefreshVersion
+                loadModuleList(resort)
 
-                if (_uiState.value.checkModuleUpdate) {
-                    when (updateCheck) {
-                        UpdateCheck.Skip -> Unit
-                        UpdateCheck.Background -> viewModelScope.launch { syncModuleUpdateInfo() }
-                        UpdateCheck.Await -> syncModuleUpdateInfo()
-                        UpdateCheck.Force -> syncModuleUpdateInfo(force = true)
-                    }
-                }
+                if (checkUpdate) syncModuleUpdateInfo(_uiState.value.modules)
 
                 Log.i(TAG, "load cost: ${SystemClock.elapsedRealtime() - start}, modules: ${_uiState.value.modules}")
             } finally {
-                // A cancelled fetch must not clear the replacement fetch's loading state.
-                if (isActive) _uiState.update { it.copy(isRefreshing = false) }
+                _uiState.update { it.copy(isRefreshing = false, hasLoaded = true) }
             }
         }
     }
@@ -350,73 +295,70 @@ class ModuleViewModel(
         )
     }
 
-    private fun retainCurrentModuleUpdates(modules: List<Module>): Map<String, ModuleUpdateInfo> {
-        if (updateChecks.isEmpty() && updateInfoInFlight.isEmpty()) return _uiState.value.updateInfo
+    suspend fun syncModuleUpdateInfo(modules: List<Module>) {
+        if (!_uiState.value.checkModuleUpdate) return
 
-        val byId = modules.associateBy { it.id }
-        val outdated = updateInfoInFlight.values.filter { request ->
-            byId[request.module.id]?.toSignature() != request.signature
-        }
-        outdated.forEach { updateInfoInFlight.remove(it.module.id) }
-        outdated.forEach { it.result.cancel() }
-        val removed = updateChecks.entries.removeAll { (id, check) ->
-            byId[id]?.toSignature() != check.signature
-        }
-        val updateInfo = _uiState.value.updateInfo
-        return if (removed) updateInfo.filterKeys { it in updateChecks } else updateInfo
-    }
+        val modulesToFetch = mutableListOf<Triple<String, Module, ModuleUpdateSignature>>()
+        val removedIds = mutableSetOf<String>()
 
-    private suspend fun syncModuleUpdateInfo(force: Boolean = false) = coroutineScope {
-        val now = elapsedRealtime()
-        val requests = _uiState.value.modules.mapNotNull { module ->
-            val id = module.id
-            val previous = updateChecks[id]
-            val canReuseCheck = previous != null && (previous.retryAt == null || now < previous.retryAt)
-            if (!force && (canReuseCheck || updateInfoInFlight[id]?.result?.isCancelled == false)) {
-                null
-            } else {
-                val result = async(start = CoroutineStart.LAZY) {
-                    repo.checkUpdate(module).getOrElse {
-                        if (it is CancellationException) throw it
-                        null
-                    }
-                }
-                ModuleUpdateRequest(module, module.toSignature(), result).also { request ->
-                    updateInfoInFlight.put(id, request)?.result?.cancel()
+        updateInfoMutex.withLock {
+            val ids = modules.map { it.id }.toSet()
+            updateInfoCache.keys.filter { it !in ids }.forEach { removedId ->
+                removedIds += removedId
+                updateInfoCache.remove(removedId)
+                updateInfoInFlight.remove(removedId)
+            }
+
+            modules.forEach { module ->
+                val signature = module.toSignature()
+                val cached = updateInfoCache[module.id]
+                if ((cached == null || cached.signature != signature) && updateInfoInFlight.add(module.id)) {
+                    modulesToFetch += Triple(module.id, module, signature)
                 }
             }
         }
-        if (requests.isEmpty()) return@coroutineScope
 
-        try {
-            requests.forEach { it.result.start() }
-            requests.forEach { it.result.join() }
+        val fetchedEntries = coroutineScope {
+            modulesToFetch.map { (id, module, signature) ->
+                async {
+                    val info = withTimeoutOrNull(5_000L.milliseconds) {
+                        withContext(Dispatchers.IO) { checkUpdate(module) }
+                    } ?: ModuleUpdateInfo.Empty
+                    id to ModuleUpdateCache(signature, info)
+                }
+            }.awaitAll()
+        }
 
-            val changedEntries = requests.mapNotNull { request ->
-                val id = request.module.id
-                if (updateInfoInFlight[id] !== request || request.result.isCancelled) return@mapNotNull null
-                val info = request.result.await()
-                val retryAt = if (info == null) elapsedRealtime() + UPDATE_RETRY_INTERVAL_MILLIS else null
-                updateChecks[id] = ModuleUpdateCheckResult(request.signature, retryAt)
-                info?.let { id to it }
+        val changedEntries = mutableListOf<Pair<String, ModuleUpdateInfo>>()
+        updateInfoMutex.withLock {
+            fetchedEntries.forEach { (id, entry) ->
+                val existing = updateInfoCache[id]
+                if (existing == null || existing.signature != entry.signature || existing.info != entry.info) {
+                    updateInfoCache[id] = entry
+                    changedEntries += id to entry.info
+                }
+                updateInfoInFlight.remove(id)
             }
+        }
 
-            if (changedEntries.isNotEmpty()) {
-                _uiState.update { state -> state.copy(updateInfo = state.updateInfo + changedEntries) }
-            }
-        } finally {
-            requests.forEach { request ->
-                val id = request.module.id
-                if (updateInfoInFlight[id] === request) updateInfoInFlight.remove(id)
+        if (removedIds.isEmpty() && changedEntries.isEmpty()) {
+            return
+        }
+
+        withContext(Dispatchers.Main) {
+            _uiState.update { state ->
+                val newMap = state.updateInfo.toMutableMap()
+                removedIds.forEach { newMap.remove(it) }
+                changedEntries.forEach { (id, info) ->
+                    newMap[id] = info
+                }
+                state.copy(updateInfo = newMap)
             }
         }
     }
 
-    suspend fun requestUpdateConfirmation(module: Module, updateInfo: ModuleUpdateInfo) = coroutineScope {
-        confirmationJob?.cancel()
-        val job = coroutineContext.job
-        confirmationJob = job
-        try {
+    fun requestUpdateConfirmation(module: Module, updateInfo: ModuleUpdateInfo) {
+        viewModelScope.launch {
             val verification = registryRepo.resolveUpdate(
                 moduleId = module.id,
                 updateJsonUrl = module.updateJson,
@@ -426,17 +368,14 @@ class ModuleViewModel(
             if (verification is UpdateVerification.Rejected) {
                 Log.w(TAG, "refusing update of ${module.id}: ${verification.reason}")
                 emitEffect(ModuleEffect.Toast(ksuApp.getString(R.string.module_update_unverifiable, module.name)))
-                return@coroutineScope
+                return@launch
             }
             val dialogState = buildUpdateConfirmDialogState(module, updateInfo, verification)
             _uiState.update { it.copy(confirmDialogState = dialogState) }
-        } finally {
-            if (confirmationJob === job) confirmationJob = null
         }
     }
 
     fun requestUninstallConfirmation(module: Module) {
-        confirmationJob?.cancel()
         val res = ksuApp.resources
         _uiState.update {
             it.copy(
@@ -454,7 +393,6 @@ class ModuleViewModel(
     }
 
     fun dismissConfirmRequest() {
-        confirmationJob?.cancel()
         _uiState.update { it.copy(confirmDialogState = null) }
     }
 
@@ -469,7 +407,7 @@ class ModuleViewModel(
                 toggleModuleUtil(module.id, !module.enabled)
             }
             if (success) {
-                fetchModuleList(updateCheck = UpdateCheck.Await, resort = false)
+                fetchModuleList(checkUpdate = true, resort = false)
                 emitEffect(ModuleEffect.SnackBar(res.getString(R.string.reboot_to_apply)))
             } else {
                 val message = if (module.enabled) R.string.module_failed_to_disable else R.string.module_failed_to_enable
@@ -479,15 +417,15 @@ class ModuleViewModel(
     }
 
     fun uninstallModule(module: Module) {
-        dismissConfirmRequest()
         viewModelScope.launch {
             val res = ksuApp.resources
             val success = withContext(Dispatchers.IO) {
                 uninstallModuleUtil(module.id)
             }
             if (success) {
-                fetchModuleList(updateCheck = UpdateCheck.Await, resort = false)
+                fetchModuleList(checkUpdate = true, resort = false)
             }
+            _uiState.update { it.copy(confirmDialogState = null) }
             emitEffect(
                 ModuleEffect.SnackBar(
                     res.getString(
@@ -505,7 +443,7 @@ class ModuleViewModel(
                 undoUninstallModuleUtil(module.id)
             }
             if (success) {
-                fetchModuleList(updateCheck = UpdateCheck.Await, resort = false)
+                fetchModuleList(checkUpdate = true, resort = false)
             }
             emitEffect(
                 ModuleEffect.SnackBar(
@@ -568,11 +506,8 @@ class ModuleViewModel(
             changelog = runCatching {
                 ksuApp.okhttpClient.newCall(
                     Request.Builder().url(changelogUrl).build()
-                ).readBody { it.string() }
-            }.getOrElse {
-                if (it is CancellationException) throw it
-                ""
-            }
+                ).execute().use { it.body.string() }
+            }.getOrDefault("")
         }
 
         val registry = verification as? UpdateVerification.Registry
@@ -590,5 +525,9 @@ class ModuleViewModel(
             restricted = changelog.isNotBlank() && restricted,
             confirm = res.getString(R.string.module_update),
         )
+    }
+
+    private suspend fun checkUpdate(m: Module): ModuleUpdateInfo {
+        return repo.checkUpdate(m).getOrDefault(ModuleUpdateInfo.Empty)
     }
 }

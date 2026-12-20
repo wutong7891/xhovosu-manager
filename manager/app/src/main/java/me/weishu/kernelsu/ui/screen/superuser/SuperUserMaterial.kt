@@ -138,7 +138,7 @@ fun SuperUserPagerMaterial(
                             val sortConfig = uiState.sortConfig
 
                             DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 0, count = 2)) {
-                                sortEntries.forEachIndexed { index, (type, resId) ->
+                                sortEntries.onEachIndexed { index, (type, resId) ->
                                     SelectableDropdownMenuItem(
                                         text = { Text(stringResource(resId)) },
                                         selected = sortConfig.sortType == type,

@@ -1,11 +1,16 @@
 package me.weishu.kernelsu.ui.screen.settings
 
+import java.io.File
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,6 +31,27 @@ fun SettingPager(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val latestIsCurrentPage by rememberUpdatedState(isCurrentPage)
     val initialResumeHandled = rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    // 选完立刻把图拷进应用私有目录。
+    // 直接用 content:// 的话，一旦授权丢失或系统回收，
+    // 下次启动就读不出来，界面上等于「背景图没了」。
+    val backgroundPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val saved = runCatching {
+                val target = File(context.filesDir, "xh_background.img")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                }
+                target.absolutePath
+            }.getOrNull()
+            if (saved != null) {
+                viewModel.setNightBackground(saved)
+            }
+        }
+    }
 
     LaunchedEffect(isCurrentPage) {
         if (isCurrentPage) {
@@ -49,6 +75,10 @@ fun SettingPager(
             viewModel.setUiMode(if (index == 0) UiMode.Miuix.value else UiMode.Material.value)
         },
         onOpenProfileTemplate = { navigator.push(Route.AppProfileTemplate) },
+        onOpenForegroundWatcher = { navigator.push(Route.ForegroundWatcher) },
+        onOpenCustomize = { navigator.push(Route.Customize) },
+        onOpenStealth = { navigator.push(Route.Customize) },
+        onOpenRules = { navigator.push(Route.XhovoRules) },
         onSetSuCompatMode = viewModel::setSuCompatMode,
         onSetKernelUmountEnabled = viewModel::setKernelUmountEnabled,
         onSetSelinuxHideEnabled = viewModel::setSelinuxHideEnabled,
@@ -60,6 +90,11 @@ fun SettingPager(
         onSetAutoJailbreak = viewModel::setAutoJailbreak,
         onSetUseSoftReboot = viewModel::setUseSoftReboot,
         onOpenAbout = { navigator.push(Route.About) },
+        onPickBackground = { backgroundPicker.launch(arrayOf("image/*")) },
+        onClearBackground = { viewModel.setNightBackground("") },
+        onSetBackgroundIntensity = viewModel::setBackgroundIntensity,
+        onSetUiOpacity = viewModel::setUiOpacity,
+        onSetSnowSpeed = viewModel::setSnowSpeed,
     )
 
     when (LocalUiMode.current) {

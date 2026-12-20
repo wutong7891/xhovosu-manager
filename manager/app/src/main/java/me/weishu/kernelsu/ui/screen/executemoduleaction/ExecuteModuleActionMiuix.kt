@@ -3,6 +3,7 @@ package me.weishu.kernelsu.ui.screen.executemoduleaction
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -33,6 +35,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
@@ -47,23 +50,20 @@ import androidx.compose.ui.unit.sp
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.component.KeyEventBlocker
 import me.weishu.kernelsu.ui.theme.LocalEnableBlur
-import me.weishu.kernelsu.ui.util.overScrollTopAppBar
+import me.weishu.kernelsu.ui.util.BlurredBar
 import me.weishu.kernelsu.ui.util.rememberBlurBackdrop
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.glass.GlassFloatingActionButton
-import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
-import top.yukonga.miuix.kmp.icon.symbol.Download
-import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.extended.Download
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -73,7 +73,6 @@ fun ExecuteModuleActionScreenMiuix(
     actions: ExecuteModuleActionScreenActions,
 ) {
     val scrollState = rememberScrollState()
-    val scrollBehavior = MiuixScrollBehavior()
     val threshold = with(LocalDensity.current) { 100.dp.toPx() }
     val fabVisible by remember {
         var previousScroll = 0
@@ -103,6 +102,8 @@ fun ExecuteModuleActionScreenMiuix(
     )
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
+    val blurActive = backdrop != null
+    val barColor = if (blurActive) Color.Transparent else colorScheme.surface.copy(alpha = me.weishu.kernelsu.ui.theme.LocalUiOpacity.current)
 
     BackHandler(enabled = !state.isComplete) { }
 
@@ -113,15 +114,15 @@ fun ExecuteModuleActionScreenMiuix(
                 onSave = actions.onSaveLog,
                 title = state.title ?: stringResource(R.string.action),
                 backdrop = backdrop,
-                scrollBehavior = scrollBehavior,
-                isContentScrolled = scrollState.canScrollBackward,
+                barColor = barColor,
             )
         },
         popupHost = { },
         floatingActionButton = {
             if (state.isComplete) {
-                GlassFloatingActionButton(
-                    backdrop = backdrop,
+                FloatingActionButton(
+                    containerColor = colorScheme.primary,
+                    shadowElevation = 0.dp,
                     onClick = actions.onClose,
                     modifier = Modifier
                         .offset {
@@ -131,12 +132,13 @@ fun ExecuteModuleActionScreenMiuix(
                             bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
                                     WindowInsets.captionBar.asPaddingValues().calculateBottomPadding() + 20.dp,
                             end = 20.dp
-                        ),
+                        )
+                        .border(0.05.dp, colorScheme.outline.copy(alpha = 0.5f), CircleShape),
                     content = {
                         Icon(
                             Icons.Rounded.Close,
                             null,
-                            Modifier.size(28.dp),
+                            Modifier.size(40.dp),
                             tint = colorScheme.onPrimary
                         )
                     },
@@ -159,8 +161,7 @@ fun ExecuteModuleActionScreenMiuix(
                         start = innerPadding.calculateStartPadding(layoutDirection),
                         end = innerPadding.calculateEndPadding(layoutDirection),
                     )
-                    .overScrollTopAppBar(scrollBehavior)
-                    .verticalScroll(state = scrollState, overscrollEffect = null),
+                    .verticalScroll(scrollState),
             ) {
                 LaunchedEffect(state.text) {
                     scrollState.animateScrollTo(scrollState.maxValue)
@@ -190,44 +191,40 @@ private fun TopBar(
     onSave: () -> Unit = {},
     title: String,
     backdrop: LayerBackdrop?,
-    scrollBehavior: ScrollBehavior,
-    isContentScrolled: Boolean,
+    barColor: Color,
 ) {
-    GlassTopAppBar(
-        backdrop = backdrop,
-        progressiveBlur = true,
-        expandable = false,
-        scrollBehavior = scrollBehavior,
-        isContentScrolled = isContentScrolled,
-        title = title,
-        navigationIcon = {
-            GlassIconButton(
-                onClick = onBack
-            ) {
-                val layoutDirection = LocalLayoutDirection.current
-                Icon(
-                    modifier = Modifier.size(28.dp).graphicsLayer {
-                        if (layoutDirection == LayoutDirection.Rtl) scaleX = -1f
-                    },
-                    imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(),
-                    contentDescription = null,
-                    tint = colorScheme.onBackground
-                )
+    BlurredBar(backdrop) {
+        SmallTopAppBar(
+            color = barColor,
+            title = title,
+            navigationIcon = {
+                IconButton(
+                    onClick = onBack
+                ) {
+                    val layoutDirection = LocalLayoutDirection.current
+                    Icon(
+                        modifier = Modifier.graphicsLayer {
+                            if (layoutDirection == LayoutDirection.Rtl) scaleX = -1f
+                        },
+                        imageVector = MiuixIcons.Back,
+                        contentDescription = null,
+                        tint = colorScheme.onBackground
+                    )
+                }
+            },
+            actions = {
+                IconButton(
+                    onClick = onSave
+                ) {
+                    Icon(
+                        imageVector = MiuixIcons.Download,
+                        contentDescription = stringResource(id = R.string.save_log),
+                        tint = colorScheme.onBackground
+                    )
+                }
             }
-        },
-        actions = {
-            GlassIconButton(
-                onClick = onSave
-            ) {
-                Icon(
-                    modifier = Modifier.size(28.dp),
-                    imageVector = MiuixIcons.Symbol.Download.toImageVector(),
-                    contentDescription = stringResource(id = R.string.save_log),
-                    tint = colorScheme.onBackground
-                )
-            }
-        }
-    )
+        )
+    }
 }
 
 @Composable

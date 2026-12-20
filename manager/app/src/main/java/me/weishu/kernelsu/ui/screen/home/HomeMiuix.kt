@@ -8,29 +8,58 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.DeveloperBoard
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.Tag
+import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -46,22 +75,16 @@ import me.weishu.kernelsu.KernelVersion
 import me.weishu.kernelsu.Natives
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.component.WarningLevel
-import me.weishu.kernelsu.ui.component.bottombar.LocalRailCenterObstructionStart
-import me.weishu.kernelsu.ui.component.bottombar.LocalRailTitleAlpha
-import me.weishu.kernelsu.ui.component.bottombar.miuixPageHorizontalInsets
-import me.weishu.kernelsu.ui.component.bottombar.miuixPageTopBarInsets
 import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
 import me.weishu.kernelsu.ui.component.miuix.WarningCard
 import me.weishu.kernelsu.ui.component.rebootlistpopup.RebootListPopupMiuix
 import me.weishu.kernelsu.ui.component.statustag.StatusTag
 import me.weishu.kernelsu.ui.theme.LocalEnableBlur
 import me.weishu.kernelsu.ui.theme.isInDarkTheme
+import me.weishu.kernelsu.ui.util.BlurredBar
 import me.weishu.kernelsu.ui.util.module.LatestVersionInfo
-import me.weishu.kernelsu.ui.util.overScrollTopAppBar
 import me.weishu.kernelsu.ui.util.rememberBlurBackdrop
-import me.weishu.kernelsu.ui.util.shouldShowSplitPane
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -71,25 +94,15 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.glass.GlassTopAppBar
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.BookCourseSchedule
-import top.yukonga.miuix.kmp.icon.symbol.Favorites
-import top.yukonga.miuix.kmp.icon.symbol.Filter
-import top.yukonga.miuix.kmp.icon.symbol.FingerprintFacePassword
-import top.yukonga.miuix.kmp.icon.symbol.PhoneBackupRestore
-import top.yukonga.miuix.kmp.icon.symbol.Processor
-import top.yukonga.miuix.kmp.icon.symbol.Security2
-import top.yukonga.miuix.kmp.icon.symbol.Tags
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.symbol.SymbolWeights
-import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.isDynamicColor
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
@@ -101,23 +114,26 @@ fun HomePagerMiuix(
     val scrollBehavior = MiuixScrollBehavior()
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
+    val blurActive = backdrop != null
+    val barColor = if (blurActive) Color.Transparent else colorScheme.surface.copy(alpha = me.weishu.kernelsu.ui.theme.LocalUiOpacity.current)
     Scaffold(
+        containerColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.surface.copy(alpha = 0.72f),
         topBar = {
             TopBar(
                 scrollBehavior = scrollBehavior,
                 backdrop = backdrop,
+                barColor = barColor,
             )
         },
         popupHost = { },
-        contentWindowInsets = miuixPageHorizontalInsets()
+        contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal)
     ) { innerPadding ->
         Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
             LazyColumn(
                 modifier = Modifier
-                    .focusRestorer()
                     .fillMaxHeight()
                     .scrollEndHaptic()
-                    .overScrollTopAppBar(scrollBehavior)
+                    .overScrollVertical()
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
                     .padding(horizontal = 12.dp),
                 contentPadding = innerPadding,
@@ -169,6 +185,7 @@ fun HomePagerMiuix(
                             state = state,
                             actions = actions,
                         )
+                        QuickStatusRow(state = state)
                         InfoCard(
                             systemInfo = state.systemInfo,
                             modifier = Modifier.fillMaxWidth(),
@@ -228,21 +245,18 @@ private fun UpdateCard(
 private fun TopBar(
     scrollBehavior: ScrollBehavior,
     backdrop: LayerBackdrop?,
+    barColor: Color,
 ) {
-    GlassTopAppBar(
-        expandable = !shouldShowSplitPane(),
-        titleAlpha = LocalRailTitleAlpha.current,
-        centerObstructionStart = LocalRailCenterObstructionStart.current(),
-        contentModifier = Modifier.miuixPageTopBarInsets(),
-        defaultWindowInsetsPadding = false,
-        backdrop = backdrop,
-        progressiveBlur = true,
-        title = stringResource(R.string.app_name),
-        actions = {
-            RebootListPopupMiuix()
-        },
-        scrollBehavior = scrollBehavior
-    )
+    BlurredBar(backdrop) {
+        TopAppBar(
+            color = barColor,
+            title = stringResource(R.string.app_name),
+            actions = {
+                RebootListPopupMiuix()
+            },
+            scrollBehavior = scrollBehavior
+        )
+    }
 }
 
 @Composable
@@ -263,7 +277,7 @@ private fun StatusCard(
                 }
                 val workingMode = when (state.lkmMode) {
                     null -> null
-                    true -> "LKM"
+                    true -> "FCG"
                     else -> "GKI"
                 }
                 val workingText = "${stringResource(id = R.string.home_working)}$workingState"
@@ -277,12 +291,21 @@ private fun StatusCard(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.defaultColors(
+                            // 半透明，让背景图层透出来，同时保住文字可读性
                             color = when {
-                                isDynamicColor -> colorScheme.secondaryContainerVariant
-                                isInDarkTheme() -> Color(0xFF1A3825)
-                                else -> Color(0xFFDFFAE4)
-                            },
-                            contentColor = if (isDynamicColor) colorScheme.onSecondaryContainerVariant else colorScheme.onSurfaceContainer,
+                                isDynamicColor ->
+                                    colorScheme.secondaryContainer.copy(
+                                        alpha = me.weishu.kernelsu.ui.theme.LocalUiOpacity.current
+                                    )
+                                isInDarkTheme() ->
+                                    Color(0xFF1A3825).copy(
+                                        alpha = me.weishu.kernelsu.ui.theme.LocalUiOpacity.current
+                                    )
+                                else ->
+                                    Color(0xFFDFFAE4).copy(
+                                        alpha = me.weishu.kernelsu.ui.theme.LocalUiOpacity.current
+                                    )
+                            }
                         ),
                         onClick = {
                             if (!state.isLateLoadMode) {
@@ -293,21 +316,100 @@ private fun StatusCard(
                         pressFeedbackType = PressFeedbackType.Tilt
                     ) {
                         Box {
-                            Box(
+                            // 右下角原来是 110dp 的实心勾，太抢眼。
+                            // 换成一个缓慢旋转的内核环：三圈同心，外圈两段弧反向转，
+                            // 中心一点光在呼吸，像在持续自检。
+                            val coreClock = rememberInfiniteTransition(label = "core")
+                            val ringSpin by coreClock.animateFloat(
+                                initialValue = 0f,
+                                targetValue = 360f,
+                                animationSpec = infiniteRepeatable(
+                                    animation = tween(9000, easing = LinearEasing),
+                                    repeatMode = RepeatMode.Restart,
+                                ),
+                                label = "ringSpin",
+                            )
+                            val corePulse by coreClock.animateFloat(
+                                initialValue = 0.25f,
+                                targetValue = 0.7f,
+                                animationSpec = infiniteRepeatable(
+                                    animation = tween(2200, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                                    repeatMode = RepeatMode.Reverse,
+                                ),
+                                label = "corePulse",
+                            )
+                            val coreAccent = if (isDynamicColor) {
+                                colorScheme.primary
+                            } else if (isInDarkTheme()) {
+                                Color(0xFF8FE3A8)
+                            } else {
+                                Color(0xFF1F7A45)
+                            }
+
+                            Canvas(
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .offset(27.dp, 31.dp),
-                                contentAlignment = Alignment.BottomEnd
+                                    .align(Alignment.BottomEnd)
+                                    .offset(18.dp, 22.dp)
+                                    .size(118.dp),
                             ) {
-                                Icon(
-                                    modifier = Modifier.size(110.dp),
-                                    imageVector = Icons.Rounded.CheckCircleOutline,
-                                    tint = if (isDynamicColor) {
-                                        colorScheme.primary.copy(alpha = 0.8f)
-                                    } else {
-                                        Color(0xFF36D167)
-                                    },
-                                    contentDescription = null
+                                val c = Offset(size.width / 2f, size.height / 2f)
+                                val base = size.minDimension / 2f
+
+                                // 外圈：两段弧，方向相反
+                                drawArc(
+                                    color = coreAccent.copy(alpha = 0.34f),
+                                    startAngle = ringSpin,
+                                    sweepAngle = 96f,
+                                    useCenter = false,
+                                    topLeft = Offset(c.x - base * 0.96f, c.y - base * 0.96f),
+                                    size = Size(base * 1.92f, base * 1.92f),
+                                    style = Stroke(width = 1.6.dp.toPx()),
+                                )
+                                drawArc(
+                                    color = coreAccent.copy(alpha = 0.2f),
+                                    startAngle = -ringSpin * 1.4f,
+                                    sweepAngle = 62f,
+                                    useCenter = false,
+                                    topLeft = Offset(c.x - base * 0.96f, c.y - base * 0.96f),
+                                    size = Size(base * 1.92f, base * 1.92f),
+                                    style = Stroke(width = 1.6.dp.toPx()),
+                                )
+
+                                // 中圈：虚线感的短弧
+                                drawArc(
+                                    color = coreAccent.copy(alpha = 0.16f),
+                                    startAngle = ringSpin * 0.6f,
+                                    sweepAngle = 300f,
+                                    useCenter = false,
+                                    topLeft = Offset(c.x - base * 0.66f, c.y - base * 0.66f),
+                                    size = Size(base * 1.32f, base * 1.32f),
+                                    style = Stroke(width = 1.dp.toPx()),
+                                )
+
+                                // 内圈：淡淡的实心圆底
+                                drawCircle(
+                                    color = coreAccent.copy(alpha = 0.07f),
+                                    radius = base * 0.46f,
+                                    center = c,
+                                )
+
+                                // 中心光点
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            coreAccent.copy(alpha = corePulse),
+                                            Color.Transparent,
+                                        ),
+                                        center = c,
+                                        radius = base * 0.5f,
+                                    ),
+                                    radius = base * 0.5f,
+                                    center = c,
+                                )
+                                drawCircle(
+                                    color = coreAccent.copy(alpha = 0.9f),
+                                    radius = 3.dp.toPx(),
+                                    center = c,
                                 )
                             }
                             if (workingMode != null) {
@@ -317,11 +419,91 @@ private fun StatusCard(
                                         .padding(16.dp, 10.dp),
                                     contentAlignment = Alignment.BottomStart,
                                 ) {
-                                    Text(
-                                        text = workingMode,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Medium,
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        // 模式徽章：胶囊底 + 描边 + 等宽字
+                                        val badgeColor = if (isDynamicColor) {
+                                            colorScheme.primary
+                                        } else if (isInDarkTheme()) {
+                                            Color(0xFF8FE3A8)
+                                        } else {
+                                            Color(0xFF1F7A45)
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(badgeColor.copy(alpha = 0.14f))
+                                                .border(
+                                                    width = 1.dp,
+                                                    color = badgeColor.copy(alpha = 0.45f),
+                                                    shape = RoundedCornerShape(6.dp),
+                                                )
+                                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                                        ) {
+                                            Text(
+                                                text = workingMode,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                letterSpacing = 1.4.sp,
+                                                color = badgeColor,
+                                                fontFamily = FontFamily.Monospace,
+                                            )
+                                        }
+
+                                        Spacer(Modifier.width(9.dp))
+
+                                        // 循环流动的细进度条：一条光带在轨道上反复走
+                                        val flowClock = rememberInfiniteTransition(label = "flow")
+                                        val flow by flowClock.animateFloat(
+                                            initialValue = 0f,
+                                            targetValue = 1f,
+                                            animationSpec = infiniteRepeatable(
+                                                animation = tween(1900, easing = LinearEasing),
+                                                repeatMode = RepeatMode.Restart,
+                                            ),
+                                            label = "flow",
+                                        )
+                                        Canvas(
+                                            modifier = Modifier
+                                                .width(52.dp)
+                                                .height(4.dp),
+                                        ) {
+                                            val h = size.height
+                                            // 轨道
+                                            drawRoundRect(
+                                                color = badgeColor.copy(alpha = 0.18f),
+                                                size = Size(size.width, h),
+                                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2f),
+                                            )
+                                            // 流光
+                                            val bandW = size.width * 0.42f
+                                            val x = (size.width + bandW) * flow - bandW
+                                            drawRoundRect(
+                                                brush = Brush.horizontalGradient(
+                                                    colors = listOf(
+                                                        Color.Transparent,
+                                                        badgeColor.copy(alpha = 0.85f),
+                                                        Color.Transparent,
+                                                    ),
+                                                    startX = x,
+                                                    endX = x + bandW,
+                                                ),
+                                                topLeft = Offset(x, 0f),
+                                                size = Size(bandW, h),
+                                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2f),
+                                            )
+                                        }
+
+                                        Spacer(Modifier.width(8.dp))
+
+                                        Text(
+                                            text = "防查模式运行中",
+                                            fontSize = 10.5.sp,
+                                            letterSpacing = 0.4.sp,
+                                            color = badgeColor.copy(alpha = 0.72f),
+                                        )
+                                    }
                                 }
                             }
                             Box(
@@ -384,8 +566,9 @@ private fun StatusCard(
                             }
                         },
                         showIndication = !state.isLateLoadMode,
-                        pressFeedbackType = PressFeedbackType.Tilt
-                    ) {
+                        pressFeedbackType = PressFeedbackType.Tilt,
+            colors = CardDefaults.defaultColors(color = colorScheme.surface.copy(alpha = me.weishu.kernelsu.ui.theme.LocalUiOpacity.current)),
+        ) {
                         BasicComponent(
                             title = stringResource(R.string.home_not_installed),
                             summary = stringResource(R.string.home_click_to_install),
@@ -413,36 +596,93 @@ private fun StatusCard(
 
             else -> {
                 Card(
-                    colors = if (isDynamicColor) {
-                        CardDefaults.defaultColors(colorScheme.errorContainer, colorScheme.onErrorContainer)
-                    } else {
-                        CardDefaults.defaultColors()
-                    },
                     onClick = {
                         if (!state.isLateLoadMode) {
                             actions.onInstallClick()
                         }
                     },
                     showIndication = !state.isLateLoadMode,
-                    pressFeedbackType = PressFeedbackType.Tilt
-                ) {
+                    pressFeedbackType = PressFeedbackType.Tilt,
+            colors = CardDefaults.defaultColors(color = colorScheme.surface.copy(alpha = me.weishu.kernelsu.ui.theme.LocalUiOpacity.current)),
+        ) {
                     BasicComponent(
                         title = stringResource(R.string.home_unsupported),
-                        titleColor = if (isDynamicColor) BasicComponentDefaults.titleColor(colorScheme.onErrorContainer) else BasicComponentDefaults.titleColor(),
                         summary = stringResource(R.string.home_unsupported_reason),
-                        summaryColor = if (isDynamicColor) BasicComponentDefaults.summaryColor(colorScheme.onErrorContainer) else BasicComponentDefaults.summaryColor(),
                         startAction = {
                             Icon(
                                 Icons.Rounded.ErrorOutline,
                                 stringResource(R.string.home_unsupported),
                                 modifier = Modifier.padding(end = 16.dp),
-                                tint = if (isDynamicColor) colorScheme.error else colorScheme.onBackground,
+                                tint = colorScheme.onBackground,
                             )
                         }
                     )
                 }
             }
         }
+    }
+}
+
+
+/**
+ * 首页三格状态条。
+ *
+ * 数据全部来自已有的 HomeUiState，不新增字段、不改 HomeActions。
+ * 只用 Box / background / Text 这些最基础的 API，不依赖两个主题各自的
+ * Card 与 colorScheme 扩展，避免 Miuix 和 Material 两套实现打架。
+ */
+@Composable
+private fun QuickStatusRow(state: HomeUiState) {
+    val mode = when {
+        state.lkmMode == null -> "\u2014"
+        state.lkmMode == true -> "FCG"
+        else -> "GKI"
+    }
+    val safe = if (state.isSafeMode) "\u5b89\u5168" else "\u6b63\u5e38"
+    val se = if (state.isSELinuxPermissive) "Permissive" else "Enforcing"
+    val root = if (state.isRootAvailable) "\u5df2\u6388\u6743" else "\u672a\u6388\u6743"
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        QuickTile("\u6a21\u5f0f", mode, Modifier.weight(1f))
+        QuickTile("\u5b89\u5168", safe, Modifier.weight(1f))
+        QuickTile("SELINUX", se, Modifier.weight(1f))
+        QuickTile("ROOT", root, Modifier.weight(1f))
+    }
+}
+
+/** 单格。 */
+@Composable
+private fun QuickTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(13.dp))
+            .background(Color(0xCC14120B))
+            .padding(horizontal = 6.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = label,
+            fontSize = 8.5.sp,
+            letterSpacing = 1.2.sp,
+            color = Color(0xFF8A7A50),
+            fontFamily = FontFamily.Monospace,
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = value,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFFF5EFDD),
+            maxLines = 1,
+        )
     }
 }
 
@@ -453,13 +693,16 @@ private fun SupportLinks(
 ) {
     val learnMoreUrl = stringResource(R.string.home_learn_kernelsu_url)
 
-    Card(modifier = modifier) {
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.defaultColors(color = colorScheme.surface.copy(alpha = me.weishu.kernelsu.ui.theme.LocalUiOpacity.current)),
+    ) {
         ArrowPreference(
             title = stringResource(R.string.home_support_title),
             summary = stringResource(R.string.home_support_content),
             startAction = {
                 Icon(
-                    imageVector = MiuixIcons.Symbol.Favorites.toImageVector(weight = SymbolWeights.Medium),
+                    imageVector = Icons.Filled.VolunteerActivism,
                     contentDescription = stringResource(R.string.home_support_title),
                     modifier = Modifier.padding(end = 6.dp),
                     tint = colorScheme.onBackground,
@@ -472,7 +715,7 @@ private fun SupportLinks(
             summary = stringResource(R.string.home_click_to_learn_kernelsu),
             startAction = {
                 Icon(
-                    imageVector = MiuixIcons.Symbol.BookCourseSchedule.toImageVector(weight = SymbolWeights.Medium),
+                    imageVector = Icons.AutoMirrored.Filled.MenuBook,
                     contentDescription = stringResource(R.string.home_learn_kernelsu),
                     modifier = Modifier.padding(end = 6.dp),
                     tint = colorScheme.onBackground,
@@ -544,40 +787,46 @@ private fun InfoCard(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Card(modifier = Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.defaultColors(color = colorScheme.surface.copy(alpha = me.weishu.kernelsu.ui.theme.LocalUiOpacity.current)),
+        ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 InfoText(
-                    icon = MiuixIcons.Symbol.Tags.toImageVector(weight = SymbolWeights.Medium),
+                    icon = Icons.Filled.Tag,
                     title = stringResource(R.string.home_manager_version),
                     content = systemInfo.managerVersion,
                 )
                 InfoText(
-                    icon = MiuixIcons.Symbol.Processor.toImageVector(weight = SymbolWeights.Medium),
+                    icon = Icons.Filled.DeveloperBoard,
                     title = stringResource(R.string.home_kernel),
                     content = systemInfo.kernelVersion,
                 )
                 InfoText(
-                    icon = MiuixIcons.Symbol.PhoneBackupRestore.toImageVector(weight = SymbolWeights.Medium),
+                    icon = Icons.Filled.Smartphone,
                     title = stringResource(R.string.home_device_model),
                     content = systemInfo.deviceModel,
                 )
                 InfoText(
-                    icon = MiuixIcons.Symbol.FingerprintFacePassword.toImageVector(weight = SymbolWeights.Regular),
+                    icon = Icons.Filled.Fingerprint,
                     title = stringResource(R.string.home_fingerprint),
                     content = systemInfo.fingerprint,
                     bottomPadding = 0.dp,
                 )
             }
         }
-        Card(modifier = Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.defaultColors(color = colorScheme.surface.copy(alpha = me.weishu.kernelsu.ui.theme.LocalUiOpacity.current)),
+        ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 InfoText(
-                    icon = MiuixIcons.Symbol.Security2.toImageVector(weight = SymbolWeights.Medium),
+                    icon = Icons.Filled.Security,
                     title = stringResource(R.string.home_selinux_status),
                     content = selinuxDisplay,
                 )
                 InfoText(
-                    icon = MiuixIcons.Symbol.Filter.toImageVector(weight = SymbolWeights.Medium),
+                    icon = Icons.Filled.FilterList,
                     title = stringResource(R.string.home_seccomp_status),
                     content = seccompDisplay,
                     bottomPadding = 0.dp,

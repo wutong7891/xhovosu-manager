@@ -210,12 +210,12 @@ fun SulogScreenMaterial(
                 )
             },
         ) {
-            val latestBrowseEntries = rememberUpdatedState(state.browseEntries)
+            val latestEntries = rememberUpdatedState(state.visibleEntries)
             ScrollToTopOnChange(
                 listState,
                 state.selectedFilters,
                 state.selectedFilePath,
-            ) { latestBrowseEntries.value }
+            ) { latestEntries.value }
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -248,7 +248,7 @@ fun SulogScreenMaterial(
                 }
 
                 sulogEntriesSection(
-                    entries = state.browseEntries,
+                    entries = state.visibleEntries,
                     errorMessage = state.errorMessage,
                     onEntryClick = { selectedEntry = it },
                 )

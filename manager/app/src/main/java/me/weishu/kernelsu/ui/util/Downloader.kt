@@ -1,7 +1,6 @@
 package me.weishu.kernelsu.ui.util
 
 import android.net.Uri
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
@@ -52,28 +51,43 @@ internal suspend fun isDownloadAvailable(uri: Uri): Boolean = withContext(Dispat
     }.getOrDefault(false)
 }
 
-suspend fun checkNewVersion(): LatestVersionInfo = runCatching {
+fun checkNewVersion(): LatestVersionInfo {
+    if (!isNetworkAvailable(ksuApp)) return LatestVersionInfo()
     val url = "https://api.github.com/repos/tiann/KernelSU/releases/latest"
-    val request = Request.Builder().url(url).build()
-    val json = ksuApp.updateHttpClient.newCall(request).readJson(timeoutMillis = 5_000)
-    val changelog = json.optString("body")
+    // default null value if failed
+    val defaultValue = LatestVersionInfo()
+    runCatching {
+        ksuApp.okhttpClient.newCall(Request.Builder().url(url).build()).execute()
+            .use { response ->
+                if (!response.isSuccessful) {
+                    return defaultValue
+                }
+                val body = response.body.string()
+                val json = org.json.JSONObject(body)
+                val changelog = json.optString("body")
 
-    val assets = json.getJSONArray("assets")
-    val versionPattern = Regex("v(.+?)_(\\d+)-")
-    for (i in 0 until assets.length()) {
-        val asset = assets.getJSONObject(i)
-        val name = asset.getString("name")
-        if (!name.endsWith(".apk")) continue
+                val assets = json.getJSONArray("assets")
+                for (i in 0 until assets.length()) {
+                    val asset = assets.getJSONObject(i)
+                    val name = asset.getString("name")
+                    if (!name.endsWith(".apk")) {
+                        continue
+                    }
 
-        val match = versionPattern.find(name) ?: continue
-        return@runCatching LatestVersionInfo(
-            versionCode = match.groupValues[2].toInt(),
-            downloadUrl = asset.getString("browser_download_url"),
-            changelog = changelog,
-        )
+                    val regex = Regex("v(.+?)_(\\d+)-")
+                    val matchResult = regex.find(name) ?: continue
+                    matchResult.groupValues[1]
+                    val versionCode = matchResult.groupValues[2].toInt()
+                    val downloadUrl = asset.getString("browser_download_url")
+
+                    return LatestVersionInfo(
+                        versionCode,
+                        downloadUrl,
+                        changelog
+                    )
+                }
+
+            }
     }
-    LatestVersionInfo()
-}.getOrElse {
-    if (it is CancellationException) throw it
-    LatestVersionInfo()
+    return defaultValue
 }

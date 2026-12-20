@@ -14,6 +14,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import me.weishu.kernelsu.ui.LocalUiMode
 import me.weishu.kernelsu.ui.UiMode
 import me.weishu.kernelsu.ui.util.shouldShowSplitPane
@@ -24,7 +26,7 @@ import top.yukonga.miuix.kmp.utils.springAnimateToPage
 class MainPagerState(
     val pagerState: PagerState,
     private val coroutineScope: CoroutineScope,
-    private val animatePageChanges: () -> Boolean,
+    private val animatePageChanges: Boolean,
 ) {
     var selectedPage by mutableIntStateOf(pagerState.currentPage)
         private set
@@ -45,8 +47,18 @@ class MainPagerState(
         navJob = coroutineScope.launch {
             val myJob = coroutineContext.job
             try {
-                if (animatePageChanges()) {
-                    pagerState.springAnimateToPage(targetIndex)
+                if (animatePageChanges) {
+                    // 用一条偏慢的缓动曲线，让页面像慢慢流出来一样滑过去，
+                    // 而不是弹簧那种「弹一下」的观感
+                    // 720ms 太慢，切页时几乎看不到位移过程。
+                    // 压到 420ms 并让曲线前段猛、尾部收，滑动痕迹更清楚。
+                    pagerState.animateScrollToPage(
+                        targetIndex,
+                        animationSpec = tween(
+                            durationMillis = 420,
+                            easing = CubicBezierEasing(0.22f, 0.92f, 0.16f, 1f),
+                        ),
+                    )
                 } else {
                     pagerState.scrollToPage(targetIndex)
                 }
@@ -72,11 +84,10 @@ class MainPagerState(
 fun rememberMainPagerState(
     pagerState: PagerState,
     coroutineScope: CoroutineScope = rememberCoroutineScope(),
-    animatePageChanges: () -> Boolean = { true },
+    animatePageChanges: Boolean = true,
 ): MainPagerState {
-    val latest = androidx.compose.runtime.rememberUpdatedState(animatePageChanges)
-    return remember(pagerState, coroutineScope) {
-        MainPagerState(pagerState, coroutineScope) { latest.value() }
+    return remember(pagerState, coroutineScope, animatePageChanges) {
+        MainPagerState(pagerState, coroutineScope, animatePageChanges)
     }
 }
 
@@ -120,5 +131,16 @@ fun BottomBar(
     when (LocalUiMode.current) {
         UiMode.Miuix -> BottomBarMiuix(blurBackdrop, backdrop, navigationBadge, modifier)
         UiMode.Material -> BottomBarMaterial(navigationBadge)
+    }
+}
+
+@Composable
+fun SideRail(
+    navigationBadge: NavigationBadgeState,
+    modifier: Modifier = Modifier,
+) {
+    when (LocalUiMode.current) {
+        UiMode.Miuix -> NavigationRailMiuix(navigationBadge, modifier)
+        UiMode.Material -> NavigationRailMaterial(navigationBadge, modifier)
     }
 }

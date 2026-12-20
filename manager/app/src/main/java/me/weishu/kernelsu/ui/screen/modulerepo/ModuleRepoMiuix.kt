@@ -3,9 +3,12 @@ package me.weishu.kernelsu.ui.screen.modulerepo
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,28 +20,25 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -49,18 +49,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.LocalPinnableContainer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.stringResource
@@ -68,79 +68,70 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.model.RepoModule
 import me.weishu.kernelsu.data.model.RepoRelease
+import me.weishu.kernelsu.ui.component.ListPopupDefaults
 import me.weishu.kernelsu.ui.component.ScrollToTopOnChange
 import me.weishu.kernelsu.ui.component.SearchStatus
 import me.weishu.kernelsu.ui.component.dialog.ConfirmDialogHandle
 import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
-import me.weishu.kernelsu.ui.component.markdown.LazyDocumentColumn
-import me.weishu.kernelsu.ui.component.markdown.NativeDocumentContent
-import me.weishu.kernelsu.ui.component.markdown.rememberNativeDocument
-import me.weishu.kernelsu.ui.component.miuix.GlassMenuButton
-import me.weishu.kernelsu.ui.component.miuix.GlassSearchButton
+import me.weishu.kernelsu.ui.component.markdown.GithubMarkdown
+import me.weishu.kernelsu.ui.component.miuix.SearchBarFake
+import me.weishu.kernelsu.ui.component.miuix.SearchBox
 import me.weishu.kernelsu.ui.component.miuix.SearchPager
-import me.weishu.kernelsu.ui.component.miuix.searchPageModifier
+import me.weishu.kernelsu.ui.component.miuix.deferredTopPadding
 import me.weishu.kernelsu.ui.screen.module.ExpandableDescriptionText
 import me.weishu.kernelsu.ui.screen.scriptrun.lastRunText
 import me.weishu.kernelsu.ui.theme.LocalEnableBlur
 import me.weishu.kernelsu.ui.theme.LocalModuleDescriptionMaxLines
 import me.weishu.kernelsu.ui.theme.isInDarkTheme
-import me.weishu.kernelsu.ui.util.horizontalOnly
+import me.weishu.kernelsu.ui.util.BlurredBar
 import me.weishu.kernelsu.ui.util.isDownloadAvailable
-import me.weishu.kernelsu.ui.util.overScrollTopAppBar
 import me.weishu.kernelsu.ui.util.rememberBlurBackdrop
 import me.weishu.kernelsu.ui.util.rememberContentReady
-import me.weishu.kernelsu.ui.util.rememberTopBarOverlap
-import me.weishu.kernelsu.ui.util.shouldShowSplitPane
-import me.weishu.kernelsu.ui.util.verticalOnly
-import me.weishu.kernelsu.ui.util.withContentPadding
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.RefreshState
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.TabRow
+import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
-import top.yukonga.miuix.kmp.blur.ProgressiveBlur
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.glass.GlassIconButton
-import top.yukonga.miuix.kmp.glass.GlassPopupItem
-import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
-import top.yukonga.miuix.kmp.glass.GlassTopAppBar
-import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
-import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
-import top.yukonga.miuix.kmp.icon.symbol.FileDownloads
-import top.yukonga.miuix.kmp.icon.symbol.HorizontalSplit
-import top.yukonga.miuix.kmp.icon.symbol.Link
-import top.yukonga.miuix.kmp.icon.symbol.Play
-import top.yukonga.miuix.kmp.icon.symbol.Sort1
-import top.yukonga.miuix.kmp.icon.symbol.Unstar
-import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.extended.FileDownloads
+import top.yukonga.miuix.kmp.icon.extended.HorizontalSplit
+import top.yukonga.miuix.kmp.icon.extended.Link
+import top.yukonga.miuix.kmp.icon.extended.Play
+import top.yukonga.miuix.kmp.icon.extended.Sort
+import top.yukonga.miuix.kmp.icon.extended.TopDownloads
+import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
+import top.yukonga.miuix.kmp.utils.PagerNavigationSpringSpec
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
-import top.yukonga.miuix.kmp.utils.springAnimateToPage
 import java.text.NumberFormat
 
 @SuppressLint("LocalContextGetResourceValueCall")
@@ -150,87 +141,200 @@ fun ModuleRepoScreenMiuix(
     actions: ModuleRepoActions,
 ) {
     val searchStatus = state.searchStatus
+    val density = LocalDensity.current
 
     LaunchedEffect(searchStatus.searchText) {
         actions.onSearchTextChange(searchStatus.searchText)
     }
 
     val scrollBehavior = MiuixScrollBehavior()
+    val dynamicTopPadding by remember {
+        derivedStateOf { 12.dp * (1f - scrollBehavior.state.collapsedFraction) }
+    }
 
     val enableBlur = LocalEnableBlur.current
     val backdrop = rememberBlurBackdrop(enableBlur)
-    val isLoading = state.modules.isEmpty()
-    val hadDataOnEntry = remember { state.modules.isNotEmpty() }
-    val contentReady = hadDataOnEntry || rememberContentReady()
-    val lazyListState = rememberLazyListState()
-    val iconLoader = rememberRepoIconLoader()
+    val blurActive = backdrop != null
+    val barColor = if (blurActive) Color.Transparent else colorScheme.surface.copy(alpha = me.weishu.kernelsu.ui.theme.LocalUiOpacity.current)
 
-    Box(Modifier.fillMaxSize()) {
-        Scaffold(
-            modifier = searchStatus.searchPageModifier(),
-            topBar = {
-                val overlap = rememberTopBarOverlap(lazyListState, scrollBehavior, contentReady && !isLoading)
-                GlassTopAppBar(
-                    expandable = !shouldShowSplitPane(),
-                    contentModifier = Modifier.glassSearchBarTransition(searchStatus.shouldExpand(), enableBlur) { 1f },
-                    backdrop = backdrop,
-                    progressiveBlur = true,
-                    title = stringResource(R.string.module_repos),
-                    actions = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            GlassSearchButton(searchStatus.label) {
-                                actions.onSearchStatusChange(searchStatus.copy(current = SearchStatus.Status.EXPANDED))
-                            }
-                            GlassMenuButton(
-                                icon = MiuixIcons.Symbol.Sort1.toImageVector(),
-                                contentDescription = stringResource(R.string.menu_sort),
-                            ) { dismiss ->
-                                val sortOptions = listOf(
-                                    RepoSort.UPDATED to R.string.module_repos_sort_updated,
-                                    RepoSort.NAME to R.string.module_repos_sort_name,
-                                    RepoSort.STARS to R.string.module_repos_sort_stars,
+    Scaffold(
+        topBar = {
+            BlurredBar(backdrop) {
+                searchStatus.TopAppBarAnim(backgroundColor = barColor) {
+                    TopAppBar(
+                        color = barColor,
+                        title = stringResource(R.string.module_repos),
+                        actions = {
+                            val showSortPopup = remember { mutableStateOf(false) }
+                            OverlayListPopup(
+                                show = showSortPopup.value,
+                                popupPositionProvider = ListPopupDefaults.MenuPositionProvider,
+                                alignment = PopupPositionProvider.Align.TopEnd,
+                                onDismissRequest = { showSortPopup.value = false },
+                                content = {
+                                    ListPopupColumn {
+                                        val sortOptions = listOf(
+                                            RepoSort.UPDATED to R.string.module_repos_sort_updated,
+                                            RepoSort.NAME to R.string.module_repos_sort_name,
+                                            RepoSort.STARS to R.string.module_repos_sort_stars,
+                                        )
+                                        sortOptions.forEachIndexed { index, (order, resId) ->
+                                            DropdownImpl(
+                                                text = stringResource(resId),
+                                                optionSize = sortOptions.size,
+                                                isSelected = state.sortOrder == order,
+                                                onSelectedIndexChange = {
+                                                    actions.onSetSortOrder(order)
+                                                    showSortPopup.value = false
+                                                },
+                                                index = index,
+                                            )
+                                        }
+                                    }
+                                })
+                            IconButton(
+                                onClick = { showSortPopup.value = true },
+                                holdDownState = showSortPopup.value
+                            ) {
+                                Icon(
+                                    imageVector = MiuixIcons.Sort,
+                                    tint = colorScheme.onSurface,
+                                    contentDescription = stringResource(R.string.menu_sort),
                                 )
-                                sortOptions.forEach { (order, resId) ->
-                                    GlassPopupItem(
-                                        text = stringResource(resId),
-                                        selected = state.sortOrder == order,
-                                        onClick = {
-                                            actions.onSetSortOrder(order)
-                                            dismiss()
-                                        },
+                            }
+                        },
+                        navigationIcon = {
+                            IconButton(
+                                onClick = actions.onBack
+                            ) {
+                                val layoutDirection = LocalLayoutDirection.current
+                                Icon(
+                                    modifier = Modifier.graphicsLayer {
+                                        if (layoutDirection == LayoutDirection.Rtl) scaleX = -1f
+                                    },
+                                    imageVector = MiuixIcons.Back,
+                                    contentDescription = null,
+                                    tint = colorScheme.onSurface
+                                )
+                            }
+                        },
+                        scrollBehavior = scrollBehavior, bottomContent = {
+                            Box(
+                                modifier = Modifier
+                                    .alpha(if (searchStatus.isCollapsed()) 1f else 0f)
+                                    .onGloballyPositioned { coordinates ->
+                                        with(density) {
+                                            val newOffsetY = coordinates.positionInWindow().y.toDp()
+                                            if (searchStatus.offsetY != newOffsetY) {
+                                                actions.onSearchStatusChange(searchStatus.copy(offsetY = newOffsetY))
+                                            }
+                                        }
+                                    }
+                                    .then(
+                                        if (searchStatus.isCollapsed()) {
+                                            Modifier.pointerInput(Unit) {
+                                                detectTapGestures {
+                                                    actions.onSearchStatusChange(searchStatus.copy(current = SearchStatus.Status.EXPANDING))
+                                                }
+                                            }
+                                        } else Modifier,
+                                    ),
+                            ) {
+                                SearchBarFake(searchStatus.label, dynamicTopPadding)
+                            }
+                        }
+                    )
+                }
+            }
+        },
+        popupHost = {
+            searchStatus.SearchPager(
+                onSearchStatusChange = actions.onSearchStatusChange,
+                defaultResult = {},
+                searchBarTopPadding = dynamicTopPadding,
+            ) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .overScrollVertical(),
+                ) {
+                    item {
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    items(state.searchResults, key = { it.moduleId }, contentType = { "module" }) { module ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 12.dp),
+                            insideMargin = PaddingValues(16.dp),
+                            showIndication = true,
+                            pressFeedbackType = PressFeedbackType.Sink,
+                            onClick = {
+                                actions.onOpenRepoDetail(module)
+                            }
+                        ) {
+                            Column {
+                                if (module.moduleName.isNotEmpty()) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        RepoModuleIcon(module.iconUrl, Modifier.padding(end = 8.dp))
+                                        Row(
+                                            modifier = Modifier.weight(1f),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = module.moduleName,
+                                                fontSize = 17.sp,
+                                                fontWeight = FontWeight(550),
+                                                color = colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false),
+                                            )
+                                            RepoBadgesMiuix(
+                                                metamodule = module.metamodule,
+                                                isScript = module.isScript,
+                                                installState = repoInstallStateOf(module, state.installedVersions),
+                                            )
+                                        }
+                                        RepoStarsMiuix(module.stars, Modifier.padding(start = 8.dp))
+                                    }
+                                }
+                                if (module.moduleId.isNotEmpty()) {
+                                    Text(
+                                        text = "ID: ${module.moduleId}",
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.padding(top = 2.dp),
+                                        fontWeight = FontWeight(550),
+                                        color = colorScheme.onSurfaceVariantSummary,
                                     )
+                                }
+                                Text(
+                                    text = "${stringResource(id = R.string.module_author)}: ${module.authors}",
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(bottom = 1.dp),
+                                    fontWeight = FontWeight(550),
+                                    color = colorScheme.onSurfaceVariantSummary,
+                                )
+                                if (module.summary.isNotEmpty()) {
+                                    RepoSummaryText(module) { actions.onOpenRepoDetail(module) }
                                 }
                             }
                         }
-                    },
-                    navigationIcon = {
-                        GlassIconButton(
-                            onClick = actions.onBack
-                        ) {
-                            val layoutDirection = LocalLayoutDirection.current
-                            Icon(
-                                modifier = Modifier.size(28.dp).graphicsLayer {
-                                    if (layoutDirection == LayoutDirection.Rtl) scaleX = -1f
-                                },
-                                imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(),
-                                contentDescription = null,
-                                tint = colorScheme.onSurface
-                            )
-                        }
-                    },
-                    scrollBehavior = scrollBehavior,
-                    isContentScrolled = overlap.value,
-                    backgroundAlpha = { if (overlap.value) 1f else 0f },
-                )
-            },
-            popupHost = {},
-        ) { innerPadding ->
-            val verticalPadding = innerPadding.verticalOnly()
-            val browsePadding = verticalPadding.withContentPadding(extraTop = 6.dp, bottom = 0.dp)
-            val emptyPadding = verticalPadding.withContentPadding(bottom = 0.dp)
-            val emptyMessage = state.emptyStateMessage
+                    }
+                }
+            }
+        },
+    ) { innerPadding ->
+        val layoutDirection = LocalLayoutDirection.current
+        val isLoading = state.modules.isEmpty()
+        val hadDataOnEntry = remember { state.modules.isNotEmpty() }
+        val contentReady = hadDataOnEntry || rememberContentReady()
+        val emptyMessage = state.emptyStateMessage
 
+        searchStatus.SearchBox {
             val pullToRefreshState = rememberPullToRefreshState()
+            val lazyListState = rememberLazyListState()
             val refreshTick = remember { mutableIntStateOf(0) }
             val latestModules = rememberUpdatedState(state.modules)
             val latestRefreshing = rememberUpdatedState(state.isRefreshing)
@@ -247,8 +351,6 @@ fun ModuleRepoScreenMiuix(
                 stringResource(R.string.refresh_complete),
             )
             PullToRefresh(
-                modifier = (if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
-                    .padding(innerPadding.horizontalOnly()),
                 isRefreshing = state.isRefreshing,
                 pullToRefreshState = pullToRefreshState,
                 onRefresh = {
@@ -256,16 +358,21 @@ fun ModuleRepoScreenMiuix(
                     refreshTick.intValue++
                 },
                 refreshTexts = refreshTexts,
-                contentPadding = browsePadding,
+                contentPadding = PaddingValues(
+                    top = innerPadding.calculateTopPadding() + 6.dp,
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    end = innerPadding.calculateEndPadding(layoutDirection)
+                ),
             ) {
                 if (!contentReady || isLoading) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .overScrollTopAppBar(scrollBehavior)
-                            .nestedScroll(scrollBehavior.nestedScrollConnection)
-                            .verticalScroll(state = rememberScrollState(), overscrollEffect = null)
-                            .padding(emptyPadding),
+                            .padding(
+                                top = innerPadding.calculateTopPadding(),
+                                start = innerPadding.calculateStartPadding(layoutDirection),
+                                end = innerPadding.calculateEndPadding(layoutDirection),
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         if (emptyMessage != null) {
@@ -289,182 +396,117 @@ fun ModuleRepoScreenMiuix(
                         }
                     }
                 } else {
-                    LazyColumn(
-                        state = lazyListState,
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .scrollEndHaptic()
-                            .overScrollTopAppBar(scrollBehavior)
-                            .nestedScroll(scrollBehavior.nestedScrollConnection),
-                        contentPadding = browsePadding,
-                        overscrollEffect = null,
-                    ) {
-                        if (state.stale) {
-                            item(key = "__notice_stale", contentType = "notice") {
-                                Text(
-                                    text = stringResource(R.string.module_repo_using_cache),
-                                    fontSize = 12.sp,
-                                    color = colorScheme.onSurfaceVariantSummary,
-                                    modifier = Modifier
-                                        .padding(horizontal = 24.dp)
-                                        .padding(bottom = 8.dp),
-                                )
-                            }
-                        }
-                        items(items = state.modules, key = { it.moduleId }, contentType = { "module" }) { module ->
-                            val moduleAuthor = stringResource(id = R.string.module_author)
-
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp)
-                                    .padding(bottom = 12.dp),
-                                insideMargin = PaddingValues(16.dp),
-                                showIndication = true,
-                                onClick = { actions.onOpenRepoDetail(module) }) {
-                                Column {
-                                    if (module.moduleName.isNotEmpty()) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            RepoModuleIcon(iconLoader, module.iconUrl, Modifier.padding(end = 6.dp), size = 20.dp)
-                                            Text(
-                                                text = module.moduleName,
-                                                fontSize = 17.sp,
-                                                fontWeight = FontWeight(550),
-                                                color = colorScheme.onSurface,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f, fill = false),
-                                            )
-                                            RepoBadgesMiuix(
-                                                metamodule = module.metamodule,
-                                                isScript = module.isScript,
-                                                installState = repoInstallStateOf(module, state.installedVersions),
-                                            )
-                                        }
-                                    }
-                                    if (module.moduleId.isNotEmpty()) {
-                                        Text(
-                                            text = "ID: ${module.moduleId}",
-                                            fontSize = 12.sp,
-                                            modifier = Modifier.padding(top = 2.dp),
-                                            fontWeight = FontWeight(550),
-                                            color = colorScheme.onSurfaceVariantSummary,
-                                        )
-                                    }
-                                    if (module.authors.isNotEmpty()) Text(
-                                        text = "$moduleAuthor: ${module.authors}",
+                    Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
+                        LazyColumn(
+                            state = lazyListState,
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .scrollEndHaptic()
+                                .overScrollVertical()
+                                .nestedScroll(scrollBehavior.nestedScrollConnection),
+                            contentPadding = PaddingValues(
+                                top = innerPadding.calculateTopPadding() + 6.dp,
+                                start = innerPadding.calculateStartPadding(layoutDirection),
+                                end = innerPadding.calculateEndPadding(layoutDirection)
+                            ),
+                            overscrollEffect = null,
+                        ) {
+                            if (state.stale) {
+                                item(key = "__notice_stale", contentType = "notice") {
+                                    Text(
+                                        text = stringResource(R.string.module_repo_using_cache),
                                         fontSize = 12.sp,
-                                        modifier = Modifier.padding(bottom = 1.dp),
-                                        fontWeight = FontWeight(550),
                                         color = colorScheme.onSurfaceVariantSummary,
+                                        modifier = Modifier
+                                            .padding(horizontal = 24.dp)
+                                            .padding(bottom = 8.dp),
                                     )
-                                    if (module.summary.isNotEmpty()) {
-                                        RepoSummaryText(module) { actions.onOpenRepoDetail(module) }
-                                    }
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(vertical = 8.dp),
-                                        thickness = 0.5.dp,
-                                        color = colorScheme.outline.copy(alpha = 0.5f)
-                                    )
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = module.latestVersion,
-                                            fontSize = 12.sp,
-                                            color = colorScheme.onSurfaceVariantSummary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        RepoStarsMiuix(module.stars, Modifier.padding(start = 12.dp))
-                                        Spacer(Modifier.weight(1f))
-                                        if (module.latestReleaseTime.isNotEmpty()) {
+                                }
+                            }
+                            items(items = state.modules, key = { it.moduleId }, contentType = { "module" }) { module ->
+                                val moduleAuthor = stringResource(id = R.string.module_author)
+
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp)
+                                        .padding(bottom = 12.dp),
+                                    insideMargin = PaddingValues(16.dp),
+                                    showIndication = true,
+                                    onClick = { actions.onOpenRepoDetail(module) }) {
+                                    Column {
+                                        if (module.moduleName.isNotEmpty()) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                RepoModuleIcon(module.iconUrl, Modifier.padding(end = 8.dp))
+                                                Text(
+                                                    text = module.moduleName,
+                                                    fontSize = 17.sp,
+                                                    fontWeight = FontWeight(550),
+                                                    color = colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f, fill = false),
+                                                )
+                                                RepoBadgesMiuix(
+                                                    metamodule = module.metamodule,
+                                                    isScript = module.isScript,
+                                                    installState = repoInstallStateOf(module, state.installedVersions),
+                                                )
+                                            }
+                                        }
+                                        if (module.moduleId.isNotEmpty()) {
                                             Text(
-                                                text = module.latestReleaseTime,
+                                                text = "ID: ${module.moduleId}",
                                                 fontSize = 12.sp,
+                                                modifier = Modifier.padding(top = 2.dp),
+                                                fontWeight = FontWeight(550),
                                                 color = colorScheme.onSurfaceVariantSummary,
-                                                textAlign = TextAlign.End
                                             )
+                                        }
+                                        if (module.authors.isNotEmpty()) Text(
+                                            text = "$moduleAuthor: ${module.authors}",
+                                            fontSize = 12.sp,
+                                            modifier = Modifier.padding(bottom = 1.dp),
+                                            fontWeight = FontWeight(550),
+                                            color = colorScheme.onSurfaceVariantSummary,
+                                        )
+                                        if (module.summary.isNotEmpty()) {
+                                            RepoSummaryText(module) { actions.onOpenRepoDetail(module) }
+                                        }
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(vertical = 8.dp),
+                                            thickness = 0.5.dp,
+                                            color = colorScheme.outline.copy(alpha = 0.5f)
+                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Row {
+                                                Text(
+                                                    text = module.latestVersion,
+                                                    fontSize = 12.sp,
+                                                    color = colorScheme.onSurfaceVariantSummary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                RepoStarsMiuix(module.stars, Modifier.padding(start = 12.dp))
+                                                Spacer(Modifier.weight(1f))
+                                                if (module.latestReleaseTime.isNotEmpty()) {
+                                                    Text(
+                                                        text = module.latestReleaseTime,
+                                                        fontSize = 12.sp,
+                                                        color = colorScheme.onSurfaceVariantSummary,
+                                                        textAlign = TextAlign.End
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
-                        item {
-                            Spacer(Modifier.height(WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()))
-                        }
-                    }
-                }
-            }
-        }
-
-        searchStatus.SearchPager(
-            onSearchStatusChange = actions.onSearchStatusChange,
-        ) { searchListState, searchPadding ->
-            LazyColumn(
-                state = searchListState,
-                contentPadding = searchPadding,
-                overscrollEffect = null,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                item {
-                    Spacer(Modifier.height(6.dp))
-                }
-                items(state.searchResults, key = { it.moduleId }, contentType = { "module" }) { module ->
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp)
-                            .padding(bottom = 12.dp),
-                        insideMargin = PaddingValues(16.dp),
-                        showIndication = true,
-                        pressFeedbackType = PressFeedbackType.Sink,
-                        onClick = {
-                            actions.onOpenRepoDetail(module)
-                        }
-                    ) {
-                        Column {
-                            if (module.moduleName.isNotEmpty()) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    RepoModuleIcon(iconLoader, module.iconUrl, Modifier.padding(end = 6.dp), size = 20.dp)
-                                    Row(
-                                        modifier = Modifier.weight(1f),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            text = module.moduleName,
-                                            fontSize = 17.sp,
-                                            fontWeight = FontWeight(550),
-                                            color = colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false),
-                                        )
-                                        RepoBadgesMiuix(
-                                            metamodule = module.metamodule,
-                                            isScript = module.isScript,
-                                            installState = repoInstallStateOf(module, state.installedVersions),
-                                        )
-                                    }
-                                    RepoStarsMiuix(module.stars, Modifier.padding(start = 8.dp))
-                                }
-                            }
-                            if (module.moduleId.isNotEmpty()) {
-                                Text(
-                                    text = "ID: ${module.moduleId}",
-                                    fontSize = 12.sp,
-                                    modifier = Modifier.padding(top = 2.dp),
-                                    fontWeight = FontWeight(550),
-                                    color = colorScheme.onSurfaceVariantSummary,
-                                )
-                            }
-                            Text(
-                                text = "${stringResource(id = R.string.module_author)}: ${module.authors}",
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(bottom = 1.dp),
-                                fontWeight = FontWeight(550),
-                                color = colorScheme.onSurfaceVariantSummary,
-                            )
-                            if (module.summary.isNotEmpty()) {
-                                RepoSummaryText(module) { actions.onOpenRepoDetail(module) }
+                            item {
+                                Spacer(Modifier.height(WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()))
                             }
                         }
                     }
@@ -508,10 +550,10 @@ private fun RepoStarsMiuix(stars: Int?, modifier: Modifier = Modifier) {
     if (stars == null || stars <= 0) return
     Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
         Icon(
-            imageVector = MiuixIcons.Symbol.Unstar.toImageVector(),
+            imageVector = MiuixIcons.TopDownloads,
             contentDescription = stringResource(R.string.module_repos_sort_stars),
             tint = colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.size(14.dp).offset(y = (-0.5).dp)
+            modifier = Modifier.size(16.dp)
         )
         Text(
             text = formatStarCount(stars),
@@ -640,50 +682,109 @@ private fun CachedDetailNoticeMiuix(modifier: Modifier = Modifier) {
 private fun ReadmePage(
     state: ModuleRepoDetailUiState,
     onRetry: () -> Unit,
-    innerPadding: PaddingValues,
-    listState: LazyListState,
-    listModifier: Modifier,
+    innerPadding: PaddingValues, scrollBehavior: ScrollBehavior, backdrop: LayerBackdrop?
 ) {
+    val layoutDirection = LocalLayoutDirection.current
+    val isReady = rememberContentReady()
     val detail = state.detail
-    LazyDocumentColumn(
-        content = if (state.notInIndex) null else detail?.readmeHtml,
-        baseUrl = detail?.readmeBaseUrl,
-        state = listState,
-        modifier = listModifier,
-        contentPadding = innerPadding,
-        notice = if (detail?.fromCache == true) {
-            { CachedDetailNoticeMiuix(Modifier.padding(horizontal = 24.dp).padding(top = 6.dp)) }
-        } else null,
-    ) {
-        if (!detailStatusMiuix(state, onRetry) || detail == null) return@LazyDocumentColumn
-        Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
-            when {
-                detail.readmeHtml != null -> InfiniteProgressIndicator()
-                detail.readmeFailed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = stringResource(R.string.module_repo_readme_failed),
-                        color = colorScheme.onSurfaceVariantSummary,
+    Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxHeight()
+                .scrollEndHaptic()
+                .overScrollVertical()
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
+            contentPadding = PaddingValues(
+                top = innerPadding.calculateTopPadding(),
+                start = innerPadding.calculateStartPadding(layoutDirection),
+                end = innerPadding.calculateEndPadding(layoutDirection),
+                bottom = innerPadding.calculateBottomPadding(),
+            ),
+            overscrollEffect = null,
+        ) {
+            if (detail?.fromCache == true) {
+                item(key = "__notice_cached", contentType = "notice") {
+                    CachedDetailNoticeMiuix(
+                        Modifier
+                            .padding(horizontal = 24.dp)
+                            .padding(top = 6.dp)
                     )
-                    Spacer(Modifier.height(12.dp))
-                    TextButton(text = stringResource(R.string.network_retry), onClick = onRetry)
                 }
-                else -> Text(
-                    text = stringResource(R.string.module_repo_no_readme),
-                    color = colorScheme.onSurfaceVariantSummary,
-                )
             }
+            item {
+                if (!detailStatusMiuix(state, onRetry) || detail == null) return@item
+                val readmeHtml = detail.readmeHtml
+                if (readmeHtml != null) {
+                    var loaded by remember(readmeHtml) { mutableStateOf(false) }
+                    val alpha by animateFloatAsState(
+                        targetValue = if (loaded) 1f else 0f,
+                        animationSpec = tween(durationMillis = 300),
+                        label = "MiuixReadmeAlpha",
+                    )
+                    val placeholderAlpha by animateFloatAsState(
+                        targetValue = if (loaded) 0f else 1f,
+                        animationSpec = tween(durationMillis = 150),
+                        label = "MiuixReadmePlaceholderAlpha",
+                    )
+                    Box {
+                        if (isReady) {
+                            Box(modifier = Modifier.graphicsLayer { this.alpha = alpha }) {
+                                GithubMarkdown(
+                                    content = readmeHtml,
+                                    onLoadingChange = { loaded = !it },
+                                    restrictedBaseUrl = detail.readmeBaseUrl,
+                                )
+                            }
+                        }
+                        if (placeholderAlpha > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillParentMaxSize()
+                                    .graphicsLayer { this.alpha = placeholderAlpha },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                InfiniteProgressIndicator()
+                            }
+                        }
+                    }
+                    return@item
+                }
+                Box(
+                    modifier = Modifier.fillParentMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (detail.readmeFailed) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = stringResource(R.string.module_repo_readme_failed),
+                                color = colorScheme.onSurfaceVariantSummary,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            TextButton(
+                                text = stringResource(R.string.network_retry),
+                                onClick = onRetry,
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = stringResource(R.string.module_repo_no_readme),
+                            color = colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(12.dp)) }
         }
     }
 }
 
 @Composable
-private fun ReleasesPage(
+fun ReleasesPage(
     state: ModuleRepoDetailUiState,
     onRetry: () -> Unit,
     innerPadding: PaddingValues,
-    listState: LazyListState,
-    listModifier: Modifier,
-    loadChangelogs: Boolean,
+    scrollBehavior: ScrollBehavior,
+    backdrop: LayerBackdrop?,
     actionIconTint: Color,
     secondaryContainer: Color,
     confirmTitle: String,
@@ -694,118 +795,153 @@ private fun ReleasesPage(
     setPendingDownload: ((() -> Unit)) -> Unit,
     uriHandler: UriHandler,
 ) {
+    val layoutDirection = LocalLayoutDirection.current
     val detail = state.detail
-    LazyColumn(
-        state = listState,
-        modifier = listModifier,
-        contentPadding = innerPadding,
-        overscrollEffect = null,
-    ) {
-        if (detail == null) {
-            item { detailStatusMiuix(state, onRetry) }
-            return@LazyColumn
-        }
-        item {
-            Spacer(Modifier.height(6.dp))
-        }
-        if (detail.fromCache) {
-            item(key = "__notice_cached", contentType = "notice") {
-                CachedDetailNoticeMiuix(
-                    Modifier
-                        .padding(horizontal = 24.dp)
-                        .padding(bottom = 8.dp)
-                )
+    Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxHeight()
+                .scrollEndHaptic()
+                .overScrollVertical()
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
+            contentPadding = PaddingValues(
+                top = innerPadding.calculateTopPadding(),
+                start = innerPadding.calculateStartPadding(layoutDirection),
+                end = innerPadding.calculateEndPadding(layoutDirection),
+                bottom = innerPadding.calculateBottomPadding(),
+            ),
+            overscrollEffect = null,
+        ) {
+            if (detail == null) {
+                item { detailStatusMiuix(state, onRetry) }
+                return@LazyColumn
             }
-        }
-        items(items = detail.releases, key = { "release_${it.tag}" }, contentType = { "release" }) { rel ->
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp)
-            ) {
-                Column {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .padding(start = 16.dp, end = 16.dp, top = 16.dp)
-                                .weight(1f)
+            item {
+                Spacer(Modifier.height(6.dp))
+            }
+            if (detail.fromCache) {
+                item(key = "__notice_cached", contentType = "notice") {
+                    CachedDetailNoticeMiuix(
+                        Modifier
+                            .padding(horizontal = 24.dp)
+                            .padding(bottom = 8.dp)
+                    )
+                }
+            }
+            items(items = detail.releases, key = { "release_${it.tag}" }, contentType = { "release" }) { rel ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp)
+                ) {
+                    Column {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
                         ) {
+                            Column(
+                                modifier = Modifier
+                                    .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                                    .weight(1f)
+                            ) {
+                                Text(
+                                    text = rel.name, fontSize = 17.sp, fontWeight = FontWeight(550), color = colorScheme.onSurface
+                                )
+                                Text(
+                                    text = if (rel.name == rel.tag) rel.version else "${rel.tag} · ${rel.version}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight(550),
+                                    color = colorScheme.onSurfaceVariantSummary,
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                            }
                             Text(
-                                text = rel.name, fontSize = 17.sp, fontWeight = FontWeight(550), color = colorScheme.onSurface
-                            )
-                            Text(
-                                text = if (rel.name == rel.tag) rel.version else "${rel.tag} · ${rel.version}",
+                                text = rel.publishedAt,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight(550),
                                 color = colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier.padding(top = 2.dp)
+                                modifier = Modifier
+                                    .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                                    .align(Alignment.Top)
                             )
                         }
-                        Text(
-                            text = rel.publishedAt,
-                            fontSize = 12.sp,
-                            color = colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier
-                                .padding(start = 16.dp, end = 16.dp, top = 16.dp)
-                                .align(Alignment.Top)
-                        )
-                    }
-                    val changelog = rememberNativeDocument(rel.changelogHtml.takeIf { loadChangelogs })
-                    if (changelog != null) {
+                        val changelog = rel.changelogHtml
+                        if (changelog != null) {
+                            Column {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
+                                    thickness = 0.5.dp,
+                                    color = colorScheme.outline.copy(alpha = 0.5f)
+                                )
+                                val descReady = rememberContentReady()
+                                var descLoaded by remember(changelog) { mutableStateOf(false) }
+                                val descAlpha by animateFloatAsState(
+                                    targetValue = if (descLoaded) 1f else 0f,
+                                    animationSpec = tween(durationMillis = 300),
+                                    label = "MiuixReleaseDescAlpha",
+                                )
+                                val descPlaceholderAlpha by animateFloatAsState(
+                                    targetValue = if (descLoaded) 0f else 1f,
+                                    animationSpec = tween(durationMillis = 150),
+                                    label = "MiuixDescPlaceholderAlpha",
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .animateContentSize(animationSpec = tween(durationMillis = 300)),
+                                ) {
+                                    if (descReady) {
+                                        Box(modifier = Modifier.graphicsLayer { this.alpha = descAlpha }) {
+                                            GithubMarkdown(
+                                                content = changelog,
+                                                onLoadingChange = { descLoaded = !it },
+                                                restrictedBaseUrl = detail.readmeBaseUrl,
+                                            )
+                                        }
+                                    }
+                                    if (descPlaceholderAlpha > 0f) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(72.dp)
+                                                .graphicsLayer { this.alpha = descPlaceholderAlpha },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            InfiniteProgressIndicator()
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         HorizontalDivider(
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                             thickness = 0.5.dp,
                             color = colorScheme.outline.copy(alpha = 0.5f)
                         )
-                        NativeDocumentContent(
-                            document = changelog,
-                            baseUrl = detail.readmeBaseUrl,
-                            modifier = Modifier.padding(16.dp),
-                        )
-                    }
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-                        thickness = 0.5.dp,
-                        color = colorScheme.outline.copy(alpha = 0.5f)
-                    )
-                    ReleaseZipRowMiuix(
-                        release = rel,
-                        canInstall = state.canInstall,
-                        isScript = state.isScript,
-                        actionIconTint = actionIconTint,
-                        secondaryContainer = secondaryContainer,
-                        confirmTitle = confirmTitle,
-                        confirmDialog = confirmDialog,
-                        scope = scope,
-                        onInstallModule = onInstallModule,
-                        context = context,
-                        setPendingDownload = setPendingDownload,
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
-                        thickness = 0.5.dp,
-                        color = colorScheme.outline.copy(alpha = 0.5f),
-                    )
-                    InfoRowMiuix(
-                        stringResource(R.string.module_repo_release_page), rel.tagCommit.take(12), rel.releaseUrl,
-                        actionIconTint, secondaryContainer, uriHandler,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                            .padding(bottom = if (rel.attestationUrl == null) 16.dp else 0.dp),
-                    )
-                    rel.attestationUrl?.let { url ->
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                            thickness = 0.5.dp,
-                            color = colorScheme.outline.copy(alpha = 0.5f),
+                        ReleaseZipRowMiuix(
+                            release = rel,
+                            canInstall = state.canInstall,
+                            isScript = state.isScript,
+                            actionIconTint = actionIconTint,
+                            secondaryContainer = secondaryContainer,
+                            confirmTitle = confirmTitle,
+                            confirmDialog = confirmDialog,
+                            scope = scope,
+                            onInstallModule = onInstallModule,
+                            context = context,
+                            setPendingDownload = setPendingDownload,
                         )
                         InfoRowMiuix(
-                            stringResource(R.string.module_repo_attestation), null, url,
+                            stringResource(R.string.module_repo_release_page), rel.tagCommit.take(12), rel.releaseUrl,
                             actionIconTint, secondaryContainer, uriHandler,
                             modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                         )
+                        rel.attestationUrl?.let { url ->
+                            InfoRowMiuix(
+                                stringResource(R.string.module_repo_attestation), null, url,
+                                actionIconTint, secondaryContainer, uriHandler,
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -904,7 +1040,7 @@ private fun ReleaseZipRowMiuix(
                 ) {
                     Icon(
                         modifier = Modifier.size(20.dp),
-                        imageVector = if (downloadedUri != null && isScript) MiuixIcons.Symbol.Play.toImageVector() else MiuixIcons.Symbol.FileDownloads.toImageVector(),
+                        imageVector = if (downloadedUri != null && isScript) MiuixIcons.Play else MiuixIcons.FileDownloads,
                         tint = actionIconTint,
                         contentDescription = label
                     )
@@ -956,7 +1092,7 @@ private fun InfoRowMiuix(
             ) {
                 Icon(
                     modifier = Modifier.size(20.dp),
-                    imageVector = MiuixIcons.Symbol.Link.toImageVector(),
+                    imageVector = MiuixIcons.Link,
                     tint = actionIconTint,
                     contentDescription = null
                 )
@@ -966,7 +1102,7 @@ private fun InfoRowMiuix(
 }
 
 @Composable
-private fun InfoCardMiuix(title: String, verticalPadding: Dp = 16.dp, rows: List<@Composable () -> Unit>) {
+private fun InfoCardMiuix(title: String, rows: List<@Composable () -> Unit>) {
     if (rows.isEmpty()) return
     SmallTitle(text = title, modifier = Modifier.padding(top = 6.dp))
     Card(
@@ -974,7 +1110,7 @@ private fun InfoCardMiuix(title: String, verticalPadding: Dp = 16.dp, rows: List
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
             .padding(bottom = 6.dp),
-        insideMargin = PaddingValues(horizontal = 16.dp, vertical = verticalPadding)
+        insideMargin = PaddingValues(16.dp)
     ) {
         Column {
             rows.forEachIndexed { index, row ->
@@ -992,150 +1128,160 @@ private fun InfoCardMiuix(title: String, verticalPadding: Dp = 16.dp, rows: List
 }
 
 @Composable
-private fun InfoPage(
+fun InfoPage(
     state: ModuleRepoDetailUiState,
     innerPadding: PaddingValues,
-    listState: LazyListState,
-    listModifier: Modifier,
+    scrollBehavior: ScrollBehavior,
+    backdrop: LayerBackdrop?,
     actionIconTint: Color,
     secondaryContainer: Color,
     uriHandler: UriHandler,
 ) {
+    val layoutDirection = LocalLayoutDirection.current
     val detail = state.detail
     val authors = detail?.module?.authorList?.map { AuthorArg(it.name, it.link) } ?: state.module.authorsList
-    LazyColumn(
-        state = listState,
-        modifier = listModifier,
-        contentPadding = innerPadding,
-        overscrollEffect = null,
-    ) {
-        item {
-            Column(modifier = Modifier.padding(horizontal = 18.dp)) {
-                if (state.notInIndex) {
-                    Text(
-                        text = stringResource(R.string.module_repo_not_in_index),
-                        fontSize = 14.sp,
-                        color = colorScheme.error,
-                    )
-                }
-                if (state.isScript) {
-                    Text(
-                        text = lastRunText(LocalContext.current, state.lastRun),
-                        fontSize = 14.sp,
-                        color = colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-                if (detail?.healthStale == true) {
-                    Text(
-                        text = stringResource(R.string.module_repo_health_stale),
-                        fontSize = 14.sp,
-                        color = colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-                if (detail?.fromCache == true) {
-                    Text(
-                        text = stringResource(R.string.module_repo_using_cache),
-                        fontSize = 14.sp,
-                        color = colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-            }
-        }
-        if (authors.isNotEmpty()) {
+    Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxHeight()
+                .scrollEndHaptic()
+                .overScrollVertical()
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
+            contentPadding = PaddingValues(
+                top = innerPadding.calculateTopPadding(),
+                start = innerPadding.calculateStartPadding(layoutDirection),
+                end = innerPadding.calculateEndPadding(layoutDirection),
+                bottom = innerPadding.calculateBottomPadding(),
+            ),
+            overscrollEffect = null,
+        ) {
             item {
-                InfoCardMiuix(
-                    title = stringResource(R.string.module_author),
-                    verticalPadding = 8.dp,
-                    rows = authors.map { author ->
-                        { InfoRowMiuix(author.name, null, author.link, actionIconTint, secondaryContainer, uriHandler) }
-                    }
-                )
-            }
-        }
-        if (detail != null) {
-            item {
-                InfoCardMiuix(
-                    title = stringResource(R.string.module_repos_source_code),
-                    rows = listOf {
-                        InfoRowMiuix(
-                            detail.sourceFullName,
-                            stringResource(R.string.module_repo_source_commit, detail.sourceCommit.take(12)),
-                            detail.sourceUrl,
-                            actionIconTint,
-                            secondaryContainer,
-                            uriHandler
+                Column(modifier = Modifier.padding(horizontal = 18.dp)) {
+                    if (state.notInIndex) {
+                        Text(
+                            text = stringResource(R.string.module_repo_not_in_index),
+                            fontSize = 14.sp,
+                            color = colorScheme.error,
                         )
                     }
-                )
-            }
-            item {
-                val versionText = "${detail.module.latestVersion} (${detail.module.latestVersionCode})"
-                InfoCardMiuix(
-                    title = stringResource(R.string.tab_info),
-                    rows = buildList<@Composable () -> Unit> {
-                        add {
-                            InfoRowMiuix(
-                                stringResource(R.string.module_version), versionText, null,
-                                actionIconTint, secondaryContainer, uriHandler
-                            )
-                        }
-                        detail.module.tags.takeIf { it.isNotEmpty() }?.let { tags ->
-                            add {
-                                InfoRowMiuix(
-                                    stringResource(R.string.module_repo_tags), tags.joinToString(", "), null,
-                                    actionIconTint, secondaryContainer, uriHandler
-                                )
-                            }
-                        }
-                        detail.module.stars?.let { stars ->
-                            add {
-                                InfoRowMiuix(
-                                    stringResource(R.string.module_repo_stars),
-                                    listOfNotNull(
-                                        NumberFormat.getIntegerInstance().format(stars),
-                                        detail.module.starsRepository,
-                                    ).joinToString(" · "),
-                                    starsUrl(detail.module.starsRepository),
-                                    actionIconTint, secondaryContainer, uriHandler
-                                )
-                            }
-                        }
-                        detail.license?.let { license ->
-                            add {
-                                InfoRowMiuix(
-                                    stringResource(R.string.module_repo_license), license, null,
-                                    actionIconTint, secondaryContainer, uriHandler
-                                )
-                            }
-                        }
-                        detail.homepage?.let { url ->
-                            add {
-                                InfoRowMiuix(
-                                    stringResource(R.string.module_repo_homepage), url, url,
-                                    actionIconTint, secondaryContainer, uriHandler
-                                )
-                            }
-                        }
-                        detail.support?.let { url ->
-                            add {
-                                InfoRowMiuix(
-                                    stringResource(R.string.module_repo_support), url, url,
-                                    actionIconTint, secondaryContainer, uriHandler
-                                )
-                            }
-                        }
-                        add {
-                            InfoRowMiuix(
-                                stringResource(R.string.module_repo_integrity),
-                                stringResource(R.string.module_repo_integrity_desc),
-                                null, actionIconTint, secondaryContainer, uriHandler
-                            )
-                        }
+                    if (state.isScript) {
+                        Text(
+                            text = lastRunText(LocalContext.current, state.lastRun),
+                            fontSize = 14.sp,
+                            color = colorScheme.onSurfaceVariantSummary,
+                        )
                     }
-                )
+                    if (detail?.healthStale == true) {
+                        Text(
+                            text = stringResource(R.string.module_repo_health_stale),
+                            fontSize = 14.sp,
+                            color = colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                    if (detail?.fromCache == true) {
+                        Text(
+                            text = stringResource(R.string.module_repo_using_cache),
+                            fontSize = 14.sp,
+                            color = colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                }
             }
+            if (authors.isNotEmpty()) {
+                item {
+                    InfoCardMiuix(
+                        title = stringResource(R.string.module_author),
+                        rows = authors.map { author ->
+                            { InfoRowMiuix(author.name, null, author.link, actionIconTint, secondaryContainer, uriHandler) }
+                        }
+                    )
+                }
+            }
+            if (detail != null) {
+                item {
+                    InfoCardMiuix(
+                        title = stringResource(R.string.module_repos_source_code),
+                        rows = listOf {
+                            InfoRowMiuix(
+                                detail.sourceFullName,
+                                stringResource(R.string.module_repo_source_commit, detail.sourceCommit.take(12)),
+                                detail.sourceUrl,
+                                actionIconTint,
+                                secondaryContainer,
+                                uriHandler
+                            )
+                        }
+                    )
+                }
+                item {
+                    val versionText = "${detail.module.latestVersion} (${detail.module.latestVersionCode})"
+                    InfoCardMiuix(
+                        title = stringResource(R.string.tab_info),
+                        rows = buildList<@Composable () -> Unit> {
+                            add {
+                                InfoRowMiuix(
+                                    stringResource(R.string.module_version), versionText, null,
+                                    actionIconTint, secondaryContainer, uriHandler
+                                )
+                            }
+                            detail.module.tags.takeIf { it.isNotEmpty() }?.let { tags ->
+                                add {
+                                    InfoRowMiuix(
+                                        stringResource(R.string.module_repo_tags), tags.joinToString(", "), null,
+                                        actionIconTint, secondaryContainer, uriHandler
+                                    )
+                                }
+                            }
+                            detail.module.stars?.let { stars ->
+                                add {
+                                    InfoRowMiuix(
+                                        stringResource(R.string.module_repo_stars),
+                                        listOfNotNull(
+                                            NumberFormat.getIntegerInstance().format(stars),
+                                            detail.module.starsRepository,
+                                        ).joinToString(" · "),
+                                        starsUrl(detail.module.starsRepository),
+                                        actionIconTint, secondaryContainer, uriHandler
+                                    )
+                                }
+                            }
+                            detail.license?.let { license ->
+                                add {
+                                    InfoRowMiuix(
+                                        stringResource(R.string.module_repo_license), license, null,
+                                        actionIconTint, secondaryContainer, uriHandler
+                                    )
+                                }
+                            }
+                            detail.homepage?.let { url ->
+                                add {
+                                    InfoRowMiuix(
+                                        stringResource(R.string.module_repo_homepage), url, url,
+                                        actionIconTint, secondaryContainer, uriHandler
+                                    )
+                                }
+                            }
+                            detail.support?.let { url ->
+                                add {
+                                    InfoRowMiuix(
+                                        stringResource(R.string.module_repo_support), url, url,
+                                        actionIconTint, secondaryContainer, uriHandler
+                                    )
+                                }
+                            }
+                            add {
+                                InfoRowMiuix(
+                                    stringResource(R.string.module_repo_integrity),
+                                    stringResource(R.string.module_repo_integrity_desc),
+                                    null, actionIconTint, secondaryContainer, uriHandler
+                                )
+                            }
+                        }
+                    )
+                }
+            }
+            item { Spacer(Modifier.height(12.dp)) }
         }
-        item { Spacer(Modifier.height(12.dp)) }
     }
 }
 
@@ -1155,177 +1301,107 @@ fun ModuleRepoDetailScreenMiuix(
     var pendingDownload by remember { mutableStateOf<(() -> Unit)?>(null) }
     val confirmDialog = rememberConfirmDialog(onConfirm = { pendingDownload?.invoke() })
 
+    val scrollBehavior = MiuixScrollBehavior()
+
     val backdrop = rememberBlurBackdrop(enableBlur)
     val blurActive = backdrop != null
-    val tabBackdrop = backdrop ?: rememberLayerBackdrop()
+    val detailBarColor = if (blurActive) Color.Transparent else colorScheme.surface.copy(alpha = me.weishu.kernelsu.ui.theme.LocalUiOpacity.current)
 
     val tabs = listOf(
         stringResource(R.string.tab_readme), stringResource(R.string.tab_releases), stringResource(R.string.tab_info)
     )
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
-    var loadChangelogs by remember(pagerState) { mutableStateOf(pagerState.settledPage == 1) }
-    LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.targetPage }.first { it == 1 }
-        loadChangelogs = true
+    val tabRowHeight = 40.dp
+    val dynamicTopPadding = remember(scrollBehavior) {
+        { 12.dp * (1f - scrollBehavior.state.collapsedFraction) }
     }
-    val listStates = List(tabs.size) { rememberLazyListState() }
-    val pageOverscroll = remember { List(tabs.size) { mutableStateOf(false) } }
-    val scrollBehavior = MiuixScrollBehavior()
+    val coroutineScope = rememberCoroutineScope()
 
     Scaffold(
         topBar = {
-            val page = pagerState.currentPage
-            val pageOverlap = List(tabs.size) { index ->
-                val listState = listStates[index]
-                val isOverscrolling = pageOverscroll[index]
-                remember(listState, isOverscrolling) {
-                    derivedStateOf { listState.canScrollBackward || isOverscrolling.value }
-                }
-            }
-            val contentUnderTopBar = pageOverlap[page].value
-            val pageBackgroundAlphas = pageOverlap.map { overlap ->
-                animateFloatAsState(
-                    targetValue = if (overlap.value) 1f else 0f,
-                    label = "ModuleRepoTopBarBackground",
-                )
-            }
-            val backgroundAlpha = {
-                val current = pagerState.currentPage
-                val offset = pagerState.currentPageOffsetFraction
-                val adjacent = if (offset < 0f) current - 1 else current + 1
-                val currentAlpha = pageBackgroundAlphas[current].value
-                val adjacentAlpha = pageBackgroundAlphas.getOrNull(adjacent)?.value ?: currentAlpha
-                currentAlpha + (adjacentAlpha - currentAlpha) * kotlin.math.abs(offset)
-            }
-            val surface = colorScheme.surface
-            val scrim = remember(surface, blurActive) {
-                Brush.verticalGradient(
-                    0f to surface.copy(alpha = if (blurActive) 0.56f else 1f),
-                    0.6f to surface.copy(alpha = if (blurActive) 0.34f else 0.88f),
-                    1f to Color.Transparent,
-                )
-            }
-            val backgroundVisible by remember(backgroundAlpha) {
-                derivedStateOf { backgroundAlpha() > 0.001f }
-            }
-            Box {
-                // Miuix ties its expandable bar's background opacity to title collapse.
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .graphicsLayer { alpha = backgroundAlpha() }
-                        .then(
-                            if (backdrop != null) {
-                                Modifier.progressiveTextureBlur(
-                                    backdrop = backdrop,
-                                    shape = RectangleShape,
-                                    blurRadius = GlassTopAppBarDefaults.ProgressiveBlurRadius.value,
-                                    gradient = ProgressiveBlur.Top.copy(curve = 0.6f),
-                                    enabled = backgroundVisible,
-                                )
-                            } else {
-                                Modifier
-                            },
-                        )
-                        .background(scrim),
-                )
-                GlassTopAppBar(
-                    expandable = !shouldShowSplitPane(),
-                    backdrop = backdrop,
+            BlurredBar(backdrop) {
+                TopAppBar(
+                    color = detailBarColor,
                     title = state.detail?.module?.moduleName ?: module.moduleName,
-                    isContentScrolled = contentUnderTopBar,
-                    backgroundAlpha = { 0f },
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
-                        GlassIconButton(
+                        IconButton(
                             onClick = actions.onBack
                         ) {
                             val layoutDirection = LocalLayoutDirection.current
                             Icon(
-                                modifier = Modifier.size(28.dp).graphicsLayer {
+                                modifier = Modifier.graphicsLayer {
                                     if (layoutDirection == LayoutDirection.Rtl) scaleX = -1f
-                                }, imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(), contentDescription = null, tint = colorScheme.onSurface
+                                }, imageVector = MiuixIcons.Back, contentDescription = null, tint = colorScheme.onSurface
                             )
                         }
                     }, actions = {
                         if (state.webUrl.isNotEmpty()) {
-                            GlassIconButton(
+                            IconButton(
                                 onClick = actions.onOpenWebUrl
                             ) {
                                 Icon(
-                                    modifier = Modifier.size(28.dp),
-                                    imageVector = MiuixIcons.Symbol.HorizontalSplit.toImageVector(), contentDescription = null, tint = colorScheme.onBackground
+                                    imageVector = MiuixIcons.HorizontalSplit, contentDescription = null, tint = colorScheme.onBackground
                                 )
                             }
                         }
                     }, bottomContent = {
-                        GlassSegmentedTabRow(
-                            backdrop = tabBackdrop,
-                            surfaceAlpha = if (blurActive && contentUnderTopBar) 1f else 0f,
-                            tabs = tabs,
-                            selectedIndex = pagerState.targetPage,
-                            onSelect = { index ->
-                                scope.launch { pagerState.springAnimateToPage(index) }
-                            },
+                        Column(
                             modifier = Modifier
                                 .padding(horizontal = 12.dp)
-                                .padding(top = 6.dp, bottom = 12.dp),
-                        )
+                                .padding(bottom = 6.dp)
+                                .deferredTopPadding(dynamicTopPadding)
+                        ) {
+                            TabRow(
+                                tabs = tabs,
+                                selectedTabIndex = pagerState.currentPage,
+                                onTabSelected = { index ->
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(
+                                            page = index,
+                                            animationSpec = PagerNavigationSpringSpec,
+                                        )
+                                    }
+                                },
+                                colors = TabRowDefaults.tabRowColors(
+                                    backgroundColor = if (blurActive) Color.Transparent else colorScheme.surface.copy(alpha = me.weishu.kernelsu.ui.theme.LocalUiOpacity.current)
+                                ),
+                                height = tabRowHeight,
+                            )
+                        }
                     })
             }
         },
         contentWindowInsets = WindowInsets.systemBars.add(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal),
     ) { innerPadding ->
-        val systemBarsPadding = WindowInsets.systemBars.asPaddingValues()
-        val pagePadding = remember(innerPadding, systemBarsPadding) {
-            object : PaddingValues by innerPadding {
-                override fun calculateBottomPadding() = innerPadding.calculateBottomPadding() + systemBarsPadding.calculateBottomPadding()
-            }
-        }
+        val layoutDirection = LocalLayoutDirection.current
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier
-                .focusRestorer()
-                .fillMaxSize()
-                .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier),
-            beyondViewportPageCount = 1,
+            modifier = Modifier.fillMaxSize(),
             overscrollEffect = null,
         ) { page ->
-            if (page == 0) {
-                // Keep the measured README and its scroll position even when Info is two pages away.
-                val container = LocalPinnableContainer.current
-                DisposableEffect(container) {
-                    val pin = container?.pin()
-                    onDispose { pin?.release() }
-                }
-            }
+            val innerPadding = PaddingValues(
+                top = innerPadding.calculateTopPadding(),
+                start = innerPadding.calculateStartPadding(layoutDirection),
+                end = innerPadding.calculateEndPadding(layoutDirection),
+                bottom = innerPadding.calculateBottomPadding() + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
+            )
 
-            val isOverscrolling = pageOverscroll[page]
-            val onOverscrollChanged: (Float) -> Unit = remember(isOverscrolling) {
-                { offset -> isOverscrolling.value = offset < -1f }
-            }
-            val listModifier = Modifier
-                .focusRestorer()
-                .fillMaxHeight()
-                .scrollEndHaptic()
-                .overScrollVertical(onOffsetChanged = onOverscrollChanged)
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
             when (page) {
                 0 -> ReadmePage(
                     state = state,
                     onRetry = actions.onRetry,
-                    innerPadding = pagePadding,
-                    listState = listStates[page],
-                    listModifier = listModifier,
+                    innerPadding = innerPadding,
+                    scrollBehavior = scrollBehavior,
+                    backdrop = backdrop
                 )
 
                 1 -> ReleasesPage(
                     state = state,
                     onRetry = actions.onRetry,
-                    innerPadding = pagePadding,
-                    listState = listStates[page],
-                    listModifier = listModifier,
-                    loadChangelogs = loadChangelogs,
+                    innerPadding = innerPadding,
+                    scrollBehavior = scrollBehavior,
+                    backdrop = backdrop,
                     actionIconTint = actionIconTint,
                     secondaryContainer = secondaryContainer,
                     confirmTitle = confirmTitle,
@@ -1349,9 +1425,9 @@ fun ModuleRepoDetailScreenMiuix(
                     }
                     InfoPage(
                         state = state,
-                        innerPadding = pagePadding,
-                        listState = listStates[page],
-                        listModifier = listModifier,
+                        innerPadding = innerPadding,
+                        scrollBehavior = scrollBehavior,
+                        backdrop = backdrop,
                         actionIconTint = actionIconTint,
                         secondaryContainer = secondaryContainer,
                         uriHandler = uriHandler,
