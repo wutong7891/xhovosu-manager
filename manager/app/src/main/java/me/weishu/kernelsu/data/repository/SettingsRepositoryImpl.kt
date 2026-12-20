@@ -244,4 +244,23 @@ class SettingsRepositoryImpl : SettingsRepository {
     override fun execKsudFeatureSave() {
         execKsud("feature save", true)
     }
+
+    override var nightBackgroundUri: String
+        get() = prefs.getString("night_background_uri", "").orEmpty()
+        set(value) = prefs.edit { putString("night_background_uri", value) }
+
+    override var backgroundIntensity: Float
+        get() = prefs.getFloat("background_intensity", 1.0f)
+        set(value) = prefs.edit { putFloat("background_intensity", value) }
+
+    override var uiOpacity: Float
+        get() = prefs.getFloat("ui_opacity", 0.5f)
+        set(value) = prefs.edit { putFloat("ui_opacity", value) }
+
+    override var snowSpeed: Float
+        get() = prefs.getFloat("snow_speed", 1.0f)
+        set(value) = prefs.edit { putFloat("snow_speed", value) }
+
+    override fun persistFeatureValue(feature: String, enabled: Boolean): Boolean =
+        execKsud("feature set-config $feature ${if (enabled) 1 else 0}", true)
 }
