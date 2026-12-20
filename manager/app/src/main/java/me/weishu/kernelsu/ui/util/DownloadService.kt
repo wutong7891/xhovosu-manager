@@ -50,16 +50,14 @@ internal fun resolveDownloadMimeType(fileName: String, providedMimeType: String?
         ?: "application/octet-stream"
 
 class DownloadService : Service() {
+
+
     companion object {
-        // 实测顺序：gh-proxy.org / ghfast.top / gh-proxy.com，最后回退 GitHub 直链
         private val MIRROR_PREFIXES = listOf(
             "https://gh-proxy.org/",
             "https://ghfast.top/",
             "https://gh-proxy.com/",
         )
-    }
-
-    companion object {
         const val CHANNEL_ID = "download_channel"
         const val ACTION_DOWNLOAD = "me.weishu.kernelsu.action.DOWNLOAD"
         const val ACTION_CANCEL = "me.weishu.kernelsu.action.CANCEL_DOWNLOAD"
