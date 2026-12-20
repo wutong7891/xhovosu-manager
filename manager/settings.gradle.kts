@@ -4,9 +4,15 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {
     repositories {
-        gradlePluginPortal()
-        google()
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
         mavenCentral()
+        gradlePluginPortal()
     }
 }
 
@@ -18,11 +24,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Night"
+rootProject.name = "KernelSU"
 include(":app")
-include(":offline-patcher")
-include(":activation-issuer")
-include(":wtlyf-toolbox")
-include(":wtlyf-license-generator")
-include(":wtlyf-license-unbinder")
-

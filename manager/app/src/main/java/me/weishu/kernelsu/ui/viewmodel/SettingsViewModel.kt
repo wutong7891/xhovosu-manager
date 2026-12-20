@@ -89,10 +89,6 @@ class SettingsViewModel(
             val uiMode = repo.uiMode
             val autoJailbreak = repo.autoJailbreak
             val useSoftReboot = repo.useSoftReboot
-            val nightBackgroundUri = repo.nightBackgroundUri
-            val backgroundIntensity = repo.backgroundIntensity
-            val uiOpacity = repo.uiOpacity
-            val snowSpeed = repo.snowSpeed
             val isLateLoadMode = Natives.isLateLoadMode
 
             _uiState.update {
@@ -132,37 +128,10 @@ class SettingsViewModel(
                     isLkmMode = isLkmMode,
                     autoJailbreak = autoJailbreak,
                     useSoftReboot = useSoftReboot,
-                    nightBackgroundUri = nightBackgroundUri,
-                    backgroundIntensity = backgroundIntensity,
-                    uiOpacity = uiOpacity,
-                    snowSpeed = snowSpeed,
                     isLateLoadMode = isLateLoadMode,
                 )
             }
         }
-    }
-
-    fun setNightBackground(uri: String) {
-        repo.nightBackgroundUri = uri
-        _uiState.update { it.copy(nightBackgroundUri = uri) }
-    }
-
-    fun setBackgroundIntensity(value: Float) {
-        val v = value.coerceIn(0f, 1f)
-        repo.backgroundIntensity = v
-        _uiState.update { it.copy(backgroundIntensity = v) }
-    }
-
-    fun setUiOpacity(value: Float) {
-        val v = value.coerceIn(0f, 1f)
-        repo.uiOpacity = v
-        _uiState.update { it.copy(uiOpacity = v) }
-    }
-
-    fun setSnowSpeed(value: Float) {
-        val v = value.coerceIn(0.2f, 3f)
-        repo.snowSpeed = v
-        _uiState.update { it.copy(snowSpeed = v) }
     }
 
     fun setCheckUpdate(enabled: Boolean) {
@@ -340,27 +309,19 @@ class SettingsViewModel(
     fun setSelinuxHideEnabled(enabled: Boolean) {
         viewModelScope.launch(Dispatchers.IO) {
             val status = repo.setSelinuxHideEnabled(enabled)
-            val accepted = status == 0 || status == -OsConstants.EAGAIN
-            val persisted = accepted && repo.persistFeatureValue("selinux_hide", enabled)
-            val actualEnabled = repo.isSelinuxHideEnabled()
-            _uiState.update { it.copy(isSelinuxHideEnabled = actualEnabled) }
-
-            when {
-                !accepted -> {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(ksuApp, ksuApp.getString(R.string.settings_selinux_hide_failed, status),
-                            Toast.LENGTH_LONG).show()
-                    }
-                }
-                !persisted -> {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(ksuApp, ksuApp.getString(R.string.settings_selinux_hide_failed, -OsConstants.EIO),
-                            Toast.LENGTH_LONG).show()
-                    }
-                }
-                status == -OsConstants.EAGAIN -> {
+            repo.execKsudFeatureSave()
+            _uiState.update { it.copy(isSelinuxHideEnabled = enabled) }
+            when (status) {
+                0 -> {}
+                -OsConstants.EAGAIN -> {
                     withContext(Dispatchers.Main) {
                         Toast.makeText(ksuApp, R.string.settings_selinux_hide_reboot_required,
+                            Toast.LENGTH_LONG).show()
+                    }
+                }
+                else -> {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(ksuApp, ksuApp.getString(R.string.settings_selinux_hide_failed, status),
                             Toast.LENGTH_LONG).show()
                     }
                 }
