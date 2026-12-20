@@ -129,6 +129,11 @@ fun HomePagerMiuix(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        androidx.compose.foundation.Image(
+                            painter = androidx.compose.ui.res.painterResource(R.drawable.xh_sad),
+                            contentDescription = null,
+                            modifier = Modifier.height(180.dp),
+                        )
                         if (state.checkUpdateEnabled) {
                             UpdateCard(state = state, actions = actions)
                         }
@@ -501,13 +506,12 @@ private fun InfoCard(
                 .padding(bottom = bottomPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = icon,
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(R.drawable.fatfish_module),
                 contentDescription = title,
                 modifier = Modifier
                     .padding(end = 12.dp)
                     .size(24.dp),
-                tint = colorScheme.onSurface,
             )
             Column {
                 Text(

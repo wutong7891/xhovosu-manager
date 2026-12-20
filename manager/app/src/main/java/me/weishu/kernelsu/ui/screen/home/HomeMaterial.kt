@@ -110,6 +110,11 @@ fun HomePagerMaterial(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(R.drawable.xh_sad),
+                contentDescription = null,
+                modifier = Modifier.height(160.dp),
+            )
             if (state.checkUpdateEnabled) {
                 UpdateCard(state = state, actions = actions)
             }
@@ -529,7 +534,13 @@ private fun InfoCard(
         SegmentedListItem(
             modifier = modifier,
             headlineContent = { Text(text = label, style = MaterialTheme.typography.bodyLarge) },
-            leadingContent = { Icon(imageVector = icon, contentDescription = label) },
+            leadingContent = {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(R.drawable.fatfish_module),
+                    contentDescription = label,
+                    modifier = Modifier.height(24.dp),
+                )
+            },
             supportingContent = {
                 Text(
                     text = content,

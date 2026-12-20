@@ -14,7 +14,12 @@ import androidx.compose.ui.unit.dp
  * 就会自动拿到这里的值，不需要逐个改。
  */
 val XhovoShapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
+    extraSmall = RoundedCornerShape(12.dp),
+    small = RoundedCornerShape(18.dp),
+    medium = RoundedCornerShape(24.dp),
+    large = RoundedCornerShape(32.dp),
+    extraLarge = RoundedCornerShape(40.dp),
+),
     small = RoundedCornerShape(16.dp),
     medium = RoundedCornerShape(22.dp),
     large = RoundedCornerShape(28.dp),
