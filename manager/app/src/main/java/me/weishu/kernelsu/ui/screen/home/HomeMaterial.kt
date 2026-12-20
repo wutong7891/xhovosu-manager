@@ -1,4 +1,5 @@
 package me.weishu.kernelsu.ui.screen.home
+import androidx.compose.foundation.layout.size
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically

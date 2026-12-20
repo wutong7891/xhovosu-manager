@@ -1,4 +1,5 @@
 package me.weishu.kernelsu.ui.screen.home
+import androidx.compose.runtime.getValue
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
