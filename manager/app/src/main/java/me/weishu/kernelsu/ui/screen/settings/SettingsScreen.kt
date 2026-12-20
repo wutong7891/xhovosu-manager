@@ -65,5 +65,8 @@ fun SettingPager(
         onOpenModuleRepo = { navigator.push(Route.ModuleRepo) },
     )
 
-    SettingPagerFina(uiState, actions, bottomInnerPadding)
+        when (LocalUiMode.current) {
+        UiMode.Miuix -> SettingPagerMiuix(uiState, actions, bottomInnerPadding)
+        UiMode.Material -> SettingPagerMaterial(uiState, actions, bottomInnerPadding)
+    }
 }
