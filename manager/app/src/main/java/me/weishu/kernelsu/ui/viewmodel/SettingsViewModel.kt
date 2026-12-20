@@ -42,7 +42,6 @@ class SettingsViewModel(
             val pagerInterceptionMode = repo.pagerInterceptionMode
             val enableBlur = repo.enableBlur
             val enableFloatingBottomBar = repo.enableFloatingBottomBar
-            val enableFloatingBottomBarBlur = repo.enableFloatingBottomBarBlur
             val enableNavigationBadge = repo.enableNavigationBadge
             val pageScale = repo.pageScale
             val moduleDescriptionMaxLines = repo.moduleDescriptionMaxLines
@@ -103,13 +102,13 @@ class SettingsViewModel(
                     checkModuleUpdate = checkModuleUpdate,
                     themeMode = themeMode,
                     miuixMonet = miuixMonet,
+                    miuixPureBlack = repo.miuixPureBlack,
                     keyColor = keyColor,
                     enablePredictiveBack = enablePredictiveBack,
                     enableSwipeDismiss = enableSwipeDismiss,
                     pagerInterceptionMode = pagerInterceptionMode,
                     enableBlur = enableBlur,
                     enableFloatingBottomBar = enableFloatingBottomBar,
-                    enableFloatingBottomBarBlur = enableFloatingBottomBarBlur,
                     enableNavigationBadge = enableNavigationBadge,
                     pageScale = pageScale,
                     moduleDescriptionMaxLines = moduleDescriptionMaxLines,
@@ -222,6 +221,11 @@ class SettingsViewModel(
         _uiState.update { it.copy(themeMode = mode.value) }
     }
 
+    fun setMiuixPureBlack(enabled: Boolean) {
+        repo.miuixPureBlack = enabled
+        _uiState.update { it.copy(miuixPureBlack = enabled) }
+    }
+
     fun setMiuixMonet(enabled: Boolean) {
         val currentThemeMode = repo.themeMode
         val colorMode = ColorMode.fromValue(currentThemeMode)
@@ -262,7 +266,8 @@ class SettingsViewModel(
 
     fun setPagerInterceptionMode(mode: Int) {
         repo.pagerInterceptionMode = mode
-        _uiState.update { it.copy(pagerInterceptionMode = mode.coerceIn(0, 2)) }
+        val savedMode = repo.pagerInterceptionMode
+        _uiState.update { it.copy(pagerInterceptionMode = savedMode) }
     }
 
     fun setEnableBlur(enabled: Boolean) {
@@ -273,11 +278,6 @@ class SettingsViewModel(
     fun setEnableFloatingBottomBar(enabled: Boolean) {
         repo.enableFloatingBottomBar = enabled
         _uiState.update { it.copy(enableFloatingBottomBar = enabled) }
-    }
-
-    fun setEnableFloatingBottomBarBlur(enabled: Boolean) {
-        repo.enableFloatingBottomBarBlur = enabled
-        _uiState.update { it.copy(enableFloatingBottomBarBlur = enabled) }
     }
 
     fun setEnableNavigationBadge(enabled: Boolean) {

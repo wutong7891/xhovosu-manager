@@ -81,7 +81,8 @@ import me.weishu.kernelsu.ui.component.ScrollToTopOnChange
 import me.weishu.kernelsu.ui.component.SearchStatus
 import me.weishu.kernelsu.ui.component.dialog.ConfirmDialogHandle
 import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
-import me.weishu.kernelsu.ui.component.markdown.GithubMarkdown
+import me.weishu.kernelsu.ui.component.markdown.NativeDocumentContent
+import me.weishu.kernelsu.ui.component.markdown.rememberNativeDocument
 import me.weishu.kernelsu.ui.component.miuix.SearchBarFake
 import me.weishu.kernelsu.ui.component.miuix.SearchBox
 import me.weishu.kernelsu.ui.component.miuix.SearchPager
@@ -729,11 +730,15 @@ private fun ReadmePage(
                     Box {
                         if (isReady) {
                             Box(modifier = Modifier.graphicsLayer { this.alpha = alpha }) {
-                                GithubMarkdown(
-                                    content = readmeHtml,
-                                    onLoadingChange = { loaded = !it },
-                                    restrictedBaseUrl = detail.readmeBaseUrl,
-                                )
+                                val readmeDoc = rememberNativeDocument(readmeHtml)
+                                loaded = readmeDoc != null
+                                if (readmeDoc != null) {
+                                    NativeDocumentContent(
+                                        document = readmeDoc,
+                                        baseUrl = detail.readmeBaseUrl,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
                             }
                         }
                         if (placeholderAlpha > 0f) {
@@ -891,11 +896,15 @@ fun ReleasesPage(
                                 ) {
                                     if (descReady) {
                                         Box(modifier = Modifier.graphicsLayer { this.alpha = descAlpha }) {
-                                            GithubMarkdown(
-                                                content = changelog,
-                                                onLoadingChange = { descLoaded = !it },
-                                                restrictedBaseUrl = detail.readmeBaseUrl,
-                                            )
+                                            val changelogDoc = rememberNativeDocument(changelog)
+                                            descLoaded = changelogDoc != null
+                                            if (changelogDoc != null) {
+                                                NativeDocumentContent(
+                                                    document = changelogDoc,
+                                                    baseUrl = detail.readmeBaseUrl,
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                )
+                                            }
                                         }
                                     }
                                     if (descPlaceholderAlpha > 0f) {
