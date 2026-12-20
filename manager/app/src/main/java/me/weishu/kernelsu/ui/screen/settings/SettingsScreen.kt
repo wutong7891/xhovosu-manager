@@ -60,10 +60,10 @@ fun SettingPager(
         onSetAutoJailbreak = viewModel::setAutoJailbreak,
         onSetUseSoftReboot = viewModel::setUseSoftReboot,
         onOpenAbout = { navigator.push(Route.About) },
+        onSetEnableBlur = viewModel::setEnableBlur,
+        onSetEnableFloatingBottomBar = viewModel::setEnableFloatingBottomBar,
+        onOpenModuleRepo = { navigator.push(Route.ModuleRepo) },
     )
 
-    when (LocalUiMode.current) {
-        UiMode.Miuix -> SettingPagerMiuix(uiState, actions, bottomInnerPadding)
-        UiMode.Material -> SettingPagerMaterial(uiState, actions, bottomInnerPadding)
-    }
+    SettingPagerFina(uiState, actions, bottomInnerPadding)
 }

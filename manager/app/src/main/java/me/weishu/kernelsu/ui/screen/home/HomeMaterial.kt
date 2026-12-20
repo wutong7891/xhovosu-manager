@@ -118,13 +118,20 @@ fun HomePagerMaterial(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(R.drawable.xh_sad),
-                contentDescription = null,
-                modifier = Modifier
-                    .padding(start = 2.dp)
-                    .height(56.dp),
-            )
+            Row(
+                modifier = Modifier.padding(start = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(R.drawable.xh_sad),
+                    contentDescription = null,
+                    modifier = Modifier.height(56.dp),
+                )
+                Column(modifier = Modifier.padding(start = 12.dp)) {
+                    Text("仙鹤 2.0", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("iOS 风格 · 大肥鱼主题", style = MaterialTheme.typography.bodySmall)
+                }
+            }
             if (state.checkUpdateEnabled) {
                 UpdateCard(state = state, actions = actions)
             }

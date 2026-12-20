@@ -142,14 +142,22 @@ fun HomePagerMiuix(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        androidx.compose.foundation.Image(
-                            painter = androidx.compose.ui.res.painterResource(R.drawable.xh_sad),
-                            contentDescription = null,
+                        Row(
                             modifier = Modifier
-                                .padding(start = 6.dp)
-                                .height(56.dp)
-                                .align(Alignment.Start),
-                        )
+                                .align(Alignment.Start)
+                                .padding(start = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            androidx.compose.foundation.Image(
+                                painter = androidx.compose.ui.res.painterResource(R.drawable.xh_sad),
+                                contentDescription = null,
+                                modifier = Modifier.height(56.dp),
+                            )
+                            Column(modifier = Modifier.padding(start = 12.dp)) {
+                                Text("仙鹤 2.0", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                                Text("iOS 风格 · 大肥鱼主题", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                            }
+                        }
                         if (state.checkUpdateEnabled) {
                             UpdateCard(state = state, actions = actions)
                         }
