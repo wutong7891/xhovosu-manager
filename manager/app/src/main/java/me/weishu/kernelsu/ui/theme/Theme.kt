@@ -96,12 +96,12 @@ object ThemeController {
         }
 
         val colorMode = ColorMode.fromValue(colorModeValue)
-        val keyColor = repo.keyColor.takeIf { it != 0 } ?: 0xFF2E6BE6.toInt()
+        val keyColor = repo.keyColor.takeIf { it != 0 } ?: 0xFFFF7EB6.toInt()
         val paletteStyleStr = repo.colorStyle
         val paletteStyle = try {
             PaletteStyle.valueOf(paletteStyleStr)
         } catch (_: Exception) {
-            PaletteStyle.TonalSpot
+            PaletteStyle.Expressive
         }
         val colorSpecStr = repo.colorSpec
         val colorSpec = try {

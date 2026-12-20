@@ -52,8 +52,8 @@ data class StoreTheme(
 )
 
 val storeThemes = listOf(
-    StoreTheme("大肥鱼蓝", "默认 · 免费", 0xFF2E6BE6, PaletteStyle.TonalSpot, ColorMode.DARK),
-    StoreTheme("樱霞粉", "FinaSU 风", 0xFFFF7EB6, PaletteStyle.Expressive, ColorMode.DARK),
+    StoreTheme("樱霞粉", "默认 · 免费", 0xFFFF7EB6, PaletteStyle.Expressive, ColorMode.DARK),
+    StoreTheme("大肥鱼蓝", "FinaSU 风", 0xFF2E6BE6, PaletteStyle.TonalSpot, ColorMode.DARK),
     StoreTheme("松石绿", "护眼", 0xFF2ED3B7, PaletteStyle.TonalSpot, ColorMode.DARK),
     StoreTheme("珊瑚橙", "高对比", 0xFFFF8A45, PaletteStyle.Vibrant, ColorMode.DARK),
     StoreTheme("赛博紫", "暗夜", 0xFF7C5CFF, PaletteStyle.Fidelity, ColorMode.DARK),
