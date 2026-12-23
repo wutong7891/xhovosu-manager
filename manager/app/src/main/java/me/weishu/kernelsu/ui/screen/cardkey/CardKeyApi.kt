@@ -13,6 +13,7 @@ import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import me.weishu.kernelsu.BuildConfig
 import me.weishu.kernelsu.ksuApp
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -85,6 +86,20 @@ object CardKeyApi {
             .readTimeout(12, TimeUnit.SECONDS)
             .writeTimeout(12, TimeUnit.SECONDS)
             .build()
+    }
+
+    /** 服务端随卡密校验下发的公告。 */
+    data class Notice(
+        val title: String,
+        val content: String,
+        val url: String,
+    )
+
+    @Volatile
+    var lastNotice: Notice? = null
+
+    fun clearNotice() {
+        lastNotice = null
     }
 
     data class Outcome(
@@ -208,6 +223,7 @@ object CardKeyApi {
         val payload = JSONObject()
             .put("code", code)
             .put("deviceId", deviceFingerprint)
+            .put("ver", BuildConfig.VERSION_CODE)
             .toString()
 
         return runCatching {
@@ -225,6 +241,9 @@ object CardKeyApi {
                 val json = runCatching { JSONObject(text) }.getOrNull()
                     ?: return@use Outcome(false, -1, "服务器返回了无法解析的内容", networkError = true)
                 val ok = response.isSuccessful && json.optBoolean("ok", false)
+                if (ok) {
+                    lastNotice = parseNotice(json.optJSONObject("notice"))
+                }
                 val message = json.optString("message", "").ifBlank {
                     if (ok) "验证成功" else "验证失败（HTTP ${response.code}）"
                 }
@@ -244,6 +263,15 @@ object CardKeyApi {
                 networkError = true,
             )
         }
+    }
+
+    private fun parseNotice(obj: JSONObject?): Notice? {
+        if (obj == null) return null
+        val title = obj.optString("title").trim()
+        val content = obj.optString("content").trim()
+        val url = obj.optString("url").trim()
+        if (title.isEmpty() && content.isEmpty()) return null
+        return Notice(title, content, url)
     }
 
     /** 去掉前缀、分隔符与空白并大写，服务器按同样规则归一化。 */

@@ -18,6 +18,7 @@ import me.weishu.kernelsu.data.repository.SettingsRepository
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
 import me.weishu.kernelsu.getKernelVersion
 import me.weishu.kernelsu.ksuApp
+import me.weishu.kernelsu.ui.screen.cardkey.CardKeyApi
 import me.weishu.kernelsu.ui.screen.home.HomeUiState
 import me.weishu.kernelsu.ui.screen.home.SystemInfo
 import me.weishu.kernelsu.ui.screen.home.getManagerVersion
@@ -75,6 +76,7 @@ class HomeViewModel(
         val lkmMode = ksuVersion?.let { if (kernelVersion.isGKI()) Natives.isLkmMode else null }
         val isRootAvailable = rootAvailable()
         val managerVersion = getManagerVersion(ksuApp)
+        val notice = CardKeyApi.lastNotice
 
         return HomeUiState(
             kernelVersion = kernelVersion,
@@ -104,6 +106,14 @@ class HomeViewModel(
                     Os.prctl(21 /* PR_GET_SECCOMP */, 0, 0, 0, 0)
                 }.getOrDefault(-1),
             ),
+            noticeTitle = notice?.title.orEmpty(),
+            noticeContent = notice?.content.orEmpty(),
+            noticeUrl = notice?.url.orEmpty(),
         )
+    }
+
+    fun dismissNotice() {
+        CardKeyApi.clearNotice()
+        _uiState.update { it.copy(noticeTitle = "", noticeContent = "", noticeUrl = "") }
     }
 }

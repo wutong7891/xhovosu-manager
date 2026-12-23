@@ -2,6 +2,9 @@ package me.weishu.kernelsu.ui.screen.home
 
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,6 +76,29 @@ fun HomePager(
             state = uiState,
             actions = actions,
             bottomInnerPadding = bottomInnerPadding,
+        )
+    }
+
+    if (uiState.noticeTitle.isNotBlank() || uiState.noticeContent.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissNotice() },
+            title = { Text(uiState.noticeTitle.ifBlank { "公告" }) },
+            text = { Text(uiState.noticeContent) },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (uiState.noticeUrl.isNotBlank()) {
+                        runCatching { uriHandler.openUri(uiState.noticeUrl) }
+                    }
+                    viewModel.dismissNotice()
+                }) {
+                    Text("前往官网更新")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissNotice() }) {
+                    Text("关闭")
+                }
+            },
         )
     }
 }

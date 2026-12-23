@@ -24,6 +24,10 @@ data class HomeUiState(
     val latestVersionInfo: LatestVersionInfo,
     val currentManagerVersionCode: Long,
     val systemInfo: SystemInfo,
+    // 服务端公告（卡密校验成功后下发，主页弹窗展示）
+    val noticeTitle: String = "",
+    val noticeContent: String = "",
+    val noticeUrl: String = "",
 ) {
     val isSELinuxPermissive: Boolean
         get() = systemInfo.selinuxStatus == "Permissive"
