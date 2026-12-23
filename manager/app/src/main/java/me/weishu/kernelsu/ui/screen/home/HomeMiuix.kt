@@ -158,6 +158,14 @@ fun HomePagerMiuix(
                                 Text("iOS 风格 · 大肥鱼主题", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
                             }
                         }
+                        if (state.noticeTitle.isNotBlank() || state.noticeContent.isNotBlank()) {
+                            AnnouncementBanner(
+                                title = state.noticeTitle.ifBlank { state.noticeContent },
+                                onClick = {
+                                    actions.onOpenUrl(state.noticeUrl.ifBlank { "https://xhovosu.top" })
+                                },
+                            )
+                        }
                         if (state.checkUpdateEnabled) {
                             UpdateCard(state = state, actions = actions)
                         }

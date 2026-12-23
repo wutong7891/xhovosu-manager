@@ -133,6 +133,14 @@ fun HomePagerMaterial(
                     Text("iOS 风格 · 大肥鱼主题", style = MaterialTheme.typography.bodySmall)
                 }
             }
+            if (state.noticeTitle.isNotBlank() || state.noticeContent.isNotBlank()) {
+                AnnouncementBanner(
+                    title = state.noticeTitle.ifBlank { state.noticeContent },
+                    onClick = {
+                        actions.onOpenUrl(state.noticeUrl.ifBlank { "https://xhovosu.top" })
+                    },
+                )
+            }
             if (state.checkUpdateEnabled) {
                 UpdateCard(state = state, actions = actions)
             }

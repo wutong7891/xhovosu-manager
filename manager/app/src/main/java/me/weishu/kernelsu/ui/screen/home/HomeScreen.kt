@@ -2,10 +2,19 @@ package me.weishu.kernelsu.ui.screen.home
 
 import android.content.Intent
 import android.widget.Toast
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
@@ -78,27 +87,30 @@ fun HomePager(
             bottomInnerPadding = bottomInnerPadding,
         )
     }
+}
 
-    if (uiState.noticeTitle.isNotBlank() || uiState.noticeContent.isNotBlank()) {
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissNotice() },
-            title = { Text(uiState.noticeTitle.ifBlank { "公告" }) },
-            text = { Text(uiState.noticeContent) },
-            confirmButton = {
-                TextButton(onClick = {
-                    if (uiState.noticeUrl.isNotBlank()) {
-                        runCatching { uriHandler.openUri(uiState.noticeUrl) }
-                    }
-                    viewModel.dismissNotice()
-                }) {
-                    Text("前往官网更新")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissNotice() }) {
-                    Text("关闭")
-                }
-            },
+/** 主页公告胶囊：点击跳转官网下载。 */
+@Composable
+fun AnnouncementBanner(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    ) {
+        Text(
+            text = title,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+            textAlign = TextAlign.Center,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
