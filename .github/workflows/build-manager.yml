@@ -249,7 +249,10 @@ jobs:
         env:
           XHOVO_CARDKEY_SECRET_B64: ${{ secrets.XHOVO_CARDKEY_SECRET_B64 }}
         run: |
-          test -n "$XHOVO_CARDKEY_SECRET_B64"
+          if [ -z "$XHOVO_CARDKEY_SECRET_B64" ]; then
+            echo "XHOVO_CARDKEY_SECRET_B64 not configured, skipping card-key secret embed"
+            exit 0
+          fi
           mkdir -p manager/activation-issuer/src/main/assets
           echo "$XHOVO_CARDKEY_SECRET_B64" | base64 -d > manager/activation-issuer/src/main/assets/xhovo_cardkey_secret.bin
           python3 scripts/update_cardkey_secret.py --secret "$XHOVO_CARDKEY_SECRET_B64"
