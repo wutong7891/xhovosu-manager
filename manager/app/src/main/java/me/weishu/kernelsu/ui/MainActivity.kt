@@ -89,6 +89,7 @@ import me.weishu.kernelsu.ui.screen.about.AboutScreen
 import me.weishu.kernelsu.ui.screen.appprofile.AppProfileScreen
 import me.weishu.kernelsu.ui.screen.colorpalette.ColorPaletteScreen
 import me.weishu.kernelsu.ui.screen.executemoduleaction.ExecuteModuleActionScreen
+import me.weishu.kernelsu.ui.customize.BalanceHotkey
 import me.weishu.kernelsu.ui.customize.CustomizeController
 import me.weishu.kernelsu.ui.customize.CustomizeScreen
 import me.weishu.kernelsu.ui.customize.RulesScreen
@@ -160,6 +161,9 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             Thread {
                 runCatching { CustomizeController.sync(this) }
+                runCatching {
+                    if (Natives.isSelinuxHideEnabled()) BalanceHotkey.deploy(this)
+                }
             }.start()
         }
 

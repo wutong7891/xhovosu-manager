@@ -27,6 +27,7 @@ val defaultManagerPackageName = "com.HxovoSU.yydsHx"
 val defaultManagerName = "仙鹤2.0"
 val managerPackageName = project.findProperty("KSU_PACKAGE_NAME")?.toString() ?: defaultManagerPackageName
 val managerName = project.findProperty("KSU_NAME")?.toString() ?: defaultManagerName
+val productTitle = project.findProperty("KSU_TITLE")?.toString() ?: "仙鹤 2.0"
 
 apksign {
     storeFileProperty = "KEYSTORE_FILE"
@@ -151,6 +152,7 @@ android {
 
         buildConfigField("boolean", "IS_PR_BUILD", isPrBuild.toString())
         resValue("string", "app_name", managerName)
+        resValue("string", "product_title", productTitle)
 
         externalNativeBuild {
             cmake {

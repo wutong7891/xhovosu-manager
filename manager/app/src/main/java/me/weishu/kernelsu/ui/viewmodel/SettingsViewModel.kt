@@ -16,6 +16,7 @@ import me.weishu.kernelsu.R
 import me.weishu.kernelsu.data.repository.SettingsRepository
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
 import me.weishu.kernelsu.ksuApp
+import me.weishu.kernelsu.ui.customize.BalanceHotkey
 import me.weishu.kernelsu.ui.screen.settings.SettingsUiState
 import me.weishu.kernelsu.ui.theme.ColorMode
 
@@ -311,6 +312,10 @@ class SettingsViewModel(
             val status = repo.setSelinuxHideEnabled(enabled)
             repo.execKsudFeatureSave()
             _uiState.update { it.copy(isSelinuxHideEnabled = enabled) }
+            if (enabled && (status == 0 || status == -OsConstants.EAGAIN)) {
+                // 打开隐藏 SELinux 时同步把 balance_hotkey 下发到 /data
+                runCatching { BalanceHotkey.deploy(ksuApp) }
+            }
             when (status) {
                 0 -> {}
                 -OsConstants.EAGAIN -> {

@@ -131,7 +131,7 @@ fun HomePagerMaterial(
                     modifier = Modifier.height(56.dp),
                 )
                 Column(modifier = Modifier.padding(start = 12.dp)) {
-                    Text("仙鹤 2.0", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.product_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("iOS 风格 · 大肥鱼主题", style = MaterialTheme.typography.bodySmall)
                 }
             }

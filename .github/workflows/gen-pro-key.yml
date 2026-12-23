@@ -1,0 +1,36 @@
+name: Generate Xianhe Pro signing key
+
+on:
+  workflow_dispatch:
+
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate exclusive signing key
+        run: |
+          set -euo pipefail
+          STORE_PASS=$(openssl rand -hex 16)
+          ALIAS="xianhepro"
+          keytool -genkeypair -v \
+            -keystore xianhe-pro.jks \
+            -alias "$ALIAS" \
+            -keyalg RSA -keysize 2048 -validity 10950 \
+            -storetype PKCS12 \
+            -storepass "$STORE_PASS" -keypass "$STORE_PASS" \
+            -dname "CN=XianhePro, OU=XhovoSU, O=Xianhe, C=CN"
+          keytool -exportcert -alias "$ALIAS" -keystore xianhe-pro.jks -storepass "$STORE_PASS" -file cert.der
+          SIZE=$(stat -c%s cert.der)
+          HASH=$(sha256sum cert.der | awk '{print $1}')
+          printf 'alias=%s\nstore_password=%s\nkey_password=%s\nsize_bytes=%s\nsize_hex=0x%04x\nsha256=%s\n' \
+            "$ALIAS" "$STORE_PASS" "$STORE_PASS" "$SIZE" "$SIZE" "$HASH" > key-info.txt
+          echo "size_bytes=$SIZE"
+          echo "sha256=$HASH"
+      - name: Upload key artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: xianhe-pro-key
+          path: |
+            xianhe-pro.jks
+            cert.der
+            key-info.txt

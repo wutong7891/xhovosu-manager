@@ -154,7 +154,7 @@ fun HomePagerMiuix(
                                 modifier = Modifier.height(56.dp),
                             )
                             Column(modifier = Modifier.padding(start = 12.dp)) {
-                                Text("仙鹤 2.0", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.product_title), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                                 Text("iOS 风格 · 大肥鱼主题", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
                             }
                         }
