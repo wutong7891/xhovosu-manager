@@ -9,16 +9,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.runtime.getValue
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
@@ -41,22 +37,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.DeveloperBoard
-import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Fingerprint
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Smartphone
-import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.VolunteerActivism
-import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -85,18 +71,16 @@ import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.component.WarningLevel
 import me.weishu.kernelsu.ui.component.dialog.rememberConfirmDialog
 import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
-import me.weishu.kernelsu.ui.component.material.SegmentedColumn
-import me.weishu.kernelsu.ui.component.material.SegmentedListItem
 import me.weishu.kernelsu.ui.component.material.TonalCard
 import me.weishu.kernelsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.kernelsu.ui.component.rebootlistpopup.RebootListPopup
 import me.weishu.kernelsu.ui.component.statustag.StatusTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.core.FastOutSlowInEasing
 
 @Composable
@@ -126,7 +110,10 @@ fun HomePagerMaterial(
                 androidx.compose.foundation.Image(
                     painter = androidx.compose.ui.res.painterResource(R.drawable.xh_sad),
                     contentDescription = null,
-                    modifier = Modifier.height(56.dp),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(16.dp)),
                 )
                 Column(modifier = Modifier.padding(start = 12.dp)) {
                     Text("仙鹤 2.0", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -237,190 +224,151 @@ private fun StatusCard(
     state: HomeUiState,
     actions: HomeActions,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        val ksuActive = state.ksuVersion != null
-        val notInstalled = !ksuActive && state.kernelVersion.isGKI()
+    val ksuActive = state.ksuVersion != null
+    val notInstalled = !ksuActive && state.kernelVersion.isGKI()
 
-        val containerColor = if (ksuActive) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.92f)
-        } else {
-            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.78f)
+    val shape = RoundedCornerShape(26.dp)
+    val primary = MaterialTheme.colorScheme.primary
+    val containerBrush = if (ksuActive) {
+        Brush.linearGradient(
+            colors = listOf(
+                primary,
+                androidx.compose.ui.graphics.lerp(primary, Color.Black, 0.4f),
+            )
+        )
+    } else {
+        Brush.linearGradient(
+            colors = listOf(
+                MaterialTheme.colorScheme.errorContainer,
+                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f),
+            )
+        )
+    }
+    val contentColor = if (ksuActive) Color.White else MaterialTheme.colorScheme.onErrorContainer
+    val badgeBackground = if (ksuActive) {
+        Color.White.copy(alpha = 0.22f)
+    } else {
+        MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.12f)
+    }
+
+    val statusTitle = when {
+        ksuActive -> stringResource(R.string.home_working)
+        notInstalled -> stringResource(R.string.home_not_installed)
+        else -> stringResource(R.string.home_unsupported)
+    }
+    val statusSummary = when {
+        ksuActive -> stringResource(R.string.home_working_version, "${state.ksuVersion}-${state.kernelUAPIVersion}")
+        notInstalled -> stringResource(R.string.home_click_to_install)
+        else -> stringResource(R.string.home_unsupported_reason)
+    }
+    val workingMode = if (ksuActive) {
+        when (state.lkmMode) {
+            null -> ""
+            true -> "FCG"
+            else -> "GKI"
         }
-        val contentColor = if (ksuActive) Color.White else MaterialTheme.colorScheme.contentColorFor(containerColor)
+    } else ""
 
-        val statusIcon = when {
-            ksuActive -> Icons.Rounded.CheckCircle
-            notInstalled -> Icons.Rounded.Warning
-            else -> Icons.Rounded.Block
-        }
-        val statusTitle = when {
-            ksuActive -> stringResource(R.string.home_working)
-            notInstalled -> stringResource(R.string.home_not_installed)
-            else -> stringResource(R.string.home_unsupported)
-        }
-        val statusSummary = when {
-            ksuActive -> stringResource(R.string.home_working_version, "${state.ksuVersion}-${state.kernelUAPIVersion}")
-            notInstalled -> stringResource(R.string.home_click_to_install)
-            else -> stringResource(R.string.home_unsupported_reason)
-        }
-        val workingMode = if (ksuActive) {
-            when (state.lkmMode) {
-                null -> ""
-                true -> "FCG"
-                else -> "GKI"
-            }
-        } else ""
+    val fishSwing by rememberInfiniteTransition(label = "xianheFish").animateFloat(
+        initialValue = -8f,
+        targetValue = 8f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "fishSwing",
+    )
 
-        val statusTrailing: (@Composable () -> Unit)? = if (ksuActive && workingMode.isNotEmpty()) {
-            {
-                // 徽章旁边挂一条循环流动的细进度条，再跟一句状态说明。
-                // 进度条不是真实进度，只是让「在跑」这件事有持续的视觉反馈。
-                val flowClock = rememberInfiniteTransition(label = "modeFlow")
-                val flow by flowClock.animateFloat(
-                    initialValue = 0f,
-                    targetValue = 1f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(1900, easing = LinearEasing),
-                        repeatMode = RepeatMode.Restart,
-                    ),
-                    label = "modeFlow",
-                )
-                val accent = MaterialTheme.colorScheme.primary
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    StatusTag(
-                        label = workingMode,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        backgroundColor = accent,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Canvas(
-                        modifier = Modifier
-                            .width(40.dp)
-                            .height(4.dp),
-                    ) {
-                        val h = size.height
-                        drawRoundRect(
-                            color = accent.copy(alpha = 0.2f),
-                            size = Size(size.width, h),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2f),
-                        )
-                        val bandW = size.width * 0.45f
-                        val x = (size.width + bandW) * flow - bandW
-                        drawRoundRect(
-                            brush = Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    accent.copy(alpha = 0.9f),
-                                    Color.Transparent,
-                                ),
-                                startX = x,
-                                endX = x + bandW,
-                            ),
-                            topLeft = Offset(x, 0f),
-                            size = Size(bandW, h),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(h / 2f),
-                        )
-                    }
-                }
-            }
-        } else if (notInstalled && state.isSELinuxPermissive) {
-            {
-                Button(
-                    onClick = actions.onJailbreakClick,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    )
-                ) {
-                    Text(stringResource(R.string.home_jailbreak))
-                }
-            }
-        } else null
-
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = containerColor,
-            contentColor = contentColor,
-            shape = MaterialTheme.shapes.large,
-            onClick = {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(containerBrush)
+            .clickable {
                 if (!state.isLateLoadMode) {
                     actions.onInstallClick()
                 }
             }
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = statusTitle,
+                    color = contentColor,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
+                )
+                if (workingMode.isNotEmpty()) {
+                    Spacer(Modifier.width(8.dp))
+                    StatusTag(
+                        label = workingMode,
+                        contentColor = contentColor,
+                        backgroundColor = badgeBackground,
+                    )
+                }
+                if (ksuActive && state.isSafeMode) {
+                    Spacer(Modifier.width(6.dp))
+                    StatusTag(
+                        label = stringResource(id = R.string.safe_mode),
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        backgroundColor = MaterialTheme.colorScheme.errorContainer,
+                    )
+                }
+                if (ksuActive && state.isLateLoadMode) {
+                    Spacer(Modifier.width(6.dp))
+                    StatusTag(
+                        label = stringResource(id = R.string.jailbreak_mode),
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        backgroundColor = MaterialTheme.colorScheme.errorContainer,
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = statusSummary,
+                    color = contentColor.copy(alpha = 0.78f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (state.showCustomLkmBadge) {
+                    Spacer(Modifier.width(8.dp))
+                    StatusTag(
+                        label = stringResource(R.string.home_lkm_custom),
+                        contentColor = contentColor,
+                        backgroundColor = badgeBackground,
+                    )
+                }
+            }
+            if (notInstalled && state.isSELinuxPermissive) {
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = actions.onJailbreakClick,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) {
+                    Text(stringResource(R.string.home_jailbreak))
+                }
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Box(
+            modifier = Modifier
+                .size(92.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.18f))
+                .border(2.dp, contentColor.copy(alpha = 0.28f), CircleShape),
+            contentAlignment = Alignment.Center,
         ) {
-            ListItem(
-                modifier = Modifier,
-                leadingContent = {
-                    val fishSwing by rememberInfiniteTransition(label = "xianheFish").animateFloat(
-                        initialValue = -9f,
-                        targetValue = 9f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
-                            repeatMode = RepeatMode.Reverse,
-                        ),
-                        label = "fishSwing",
-                    )
-                    Image(
-                        painter = painterResource(R.drawable.fatfish_home),
-                        contentDescription = statusTitle,
-                        modifier = Modifier
-                            .size(46.dp)
-                            .graphicsLayer { rotationZ = fishSwing },
-                    )
-                },
-                trailingContent = statusTrailing,
-                overlineContent = null,
-                supportingContent = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = statusSummary,
-                            modifier = Modifier.weight(1f, fill = false),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        if (state.showCustomLkmBadge) {
-                            Spacer(Modifier.width(8.dp))
-                            StatusTag(
-                                label = stringResource(R.string.home_lkm_custom),
-                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                backgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
-                            )
-                        }
-                    }
-                },
-                verticalAlignment = Alignment.CenterVertically,
-                colors = ListItemDefaults.colors(
-                    containerColor = Color.Transparent,
-                    contentColor = contentColor,
-                    leadingContentColor = contentColor,
-                    trailingContentColor = contentColor,
-                    supportingContentColor = contentColor.copy(alpha = 0.7f)
-                ),
-                elevation = ListItemDefaults.elevation(),
-                content = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = statusTitle,
-                            style = MaterialTheme.typography.titleMediumEmphasized
-                        )
-                        if (ksuActive && state.isSafeMode) {
-                            Spacer(Modifier.width(8.dp))
-                            StatusTag(
-                                label = stringResource(id = R.string.safe_mode),
-                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                backgroundColor = MaterialTheme.colorScheme.errorContainer
-                            )
-                        }
-                        if (ksuActive && state.isLateLoadMode) {
-                            Spacer(Modifier.width(8.dp))
-                            StatusTag(
-                                label = stringResource(id = R.string.jailbreak_mode),
-                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                                backgroundColor = MaterialTheme.colorScheme.errorContainer
-                            )
-                        }
-                    }
-                },
+            Image(
+                painter = painterResource(R.drawable.fatfish_home),
+                contentDescription = statusTitle,
+                modifier = Modifier
+                    .size(86.dp)
+                    .graphicsLayer { rotationZ = fishSwing },
             )
         }
     }
@@ -474,16 +422,53 @@ private fun QuickStatusRow(state: HomeUiState) {
     val safe = if (state.isSafeMode) "\u5b89\u5168" else "\u6b63\u5e38"
     val se = if (state.isSELinuxPermissive) "Permissive" else "Enforcing"
     val root = if (state.isRootAvailable) "\u5df2\u6388\u6743" else "\u672a\u6388\u6743"
+    val cs = MaterialTheme.colorScheme
 
-    Row(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        shape = RoundedCornerShape(22.dp),
+        color = cs.surfaceContainerLow,
     ) {
-        QuickTile("\u6a21\u5f0f", mode, Modifier.weight(1f))
-        QuickTile("\u5b89\u5168", safe, Modifier.weight(1f))
-        QuickTile("SELINUX", se, Modifier.weight(1f))
-        QuickTile("ROOT", root, Modifier.weight(1f))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            QuickTile("\u6a21\u5f0f", mode, valueColor = cs.primary, modifier = Modifier.weight(1f))
+            QuickDivider()
+            QuickTile(
+                "\u5b89\u5168",
+                safe,
+                valueColor = if (state.isSafeMode) cs.error else cs.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            QuickDivider()
+            QuickTile(
+                "SELINUX",
+                se,
+                valueColor = if (state.isSELinuxPermissive) cs.error else cs.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            QuickDivider()
+            QuickTile(
+                "ROOT",
+                root,
+                valueColor = if (state.isRootAvailable) cs.primary else cs.error,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
+}
+
+@Composable
+private fun QuickDivider() {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(26.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+    )
 }
 
 /** 单格。 */
@@ -492,28 +477,25 @@ private fun QuickTile(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(13.dp))
-            .background(Color(0xCC14120B))
-            .padding(horizontal = 6.dp, vertical = 10.dp),
+        modifier = modifier.padding(horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = label,
-            fontSize = 8.5.sp,
-            letterSpacing = 1.2.sp,
-            color = Color(0xFF8A7A50),
-            fontFamily = FontFamily.Monospace,
+            fontSize = 10.sp,
+            letterSpacing = 0.6.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
         Spacer(Modifier.height(4.dp))
         Text(
             text = value,
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
-            color = Color(0xFFF5EFDD),
+            color = valueColor,
             maxLines = 1,
         )
     }
@@ -526,34 +508,89 @@ private fun SupportLinks(
 ) {
     val learnMoreUrl = stringResource(R.string.home_learn_kernelsu_url)
 
-    SegmentedColumn(modifier = modifier.fillMaxWidth()) {
-        item {
-            SegmentedListItem(
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column {
+            SupportLinkRow(
+                icon = Icons.Filled.VolunteerActivism,
+                title = stringResource(R.string.home_support_title),
+                subtitle = stringResource(R.string.home_support_content),
                 onClick = { onOpenUrl("https://patreon.com/weishu") },
-                headlineContent = { Text(stringResource(R.string.home_support_title)) },
-                supportingContent = { Text(stringResource(R.string.home_support_content)) },
-                leadingContent = {
-                    Icon(Icons.Filled.VolunteerActivism, stringResource(R.string.home_support_title))
-                },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
             )
-        }
-        item {
-            SegmentedListItem(
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 64.dp, end = 16.dp)
+                    .height(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+            )
+            SupportLinkRow(
+                icon = Icons.AutoMirrored.Filled.MenuBook,
+                title = stringResource(R.string.home_learn_kernelsu),
+                subtitle = stringResource(R.string.home_click_to_learn_kernelsu),
                 onClick = { onOpenUrl(learnMoreUrl) },
-                headlineContent = { Text(stringResource(R.string.home_learn_kernelsu)) },
-                supportingContent = { Text(stringResource(R.string.home_click_to_learn_kernelsu)) },
-                leadingContent = {
-                    Icon(Icons.AutoMirrored.Filled.MenuBook, stringResource(R.string.home_learn_kernelsu))
-                },
-                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
             )
         }
     }
 }
 
 @Composable
-private fun InfoRow(label: String, value: String, isLong: Boolean = false) {
+private fun SupportLinkRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(cs.primaryContainer.copy(alpha = 0.7f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = cs.primary,
+                modifier = Modifier.size(19.dp),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = cs.onSurface,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = cs.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String, isLong: Boolean = false, showDivider: Boolean = true) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)) {
         if (isLong) {
             Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
@@ -565,7 +602,9 @@ private fun InfoRow(label: String, value: String, isLong: Boolean = false) {
                 Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1.1f))
             }
         }
-        Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)))
+        if (showDivider) {
+            Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)))
+        }
     }
 }
 
@@ -598,7 +637,7 @@ private fun InfoCard(
             InfoRow(stringResource(R.string.home_device_model), systemInfo.deviceModel)
             InfoRow(stringResource(R.string.home_fingerprint), systemInfo.fingerprint, isLong = true)
             InfoRow(stringResource(R.string.home_selinux_status), selinuxDisplay)
-            InfoRow(stringResource(R.string.home_seccomp_status), seccompDisplay)
+            InfoRow(stringResource(R.string.home_seccomp_status), seccompDisplay, showDivider = false)
         }
     }
 }
