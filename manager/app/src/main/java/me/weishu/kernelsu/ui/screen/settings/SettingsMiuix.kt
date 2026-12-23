@@ -114,6 +114,18 @@ fun SettingPagerMiuix(
                             .padding(top = 12.dp)
                             .fillMaxWidth(),
                     ) {
+                        ArrowPreference(
+                            title = stringResource(id = R.string.customize_title),
+                            summary = stringResource(id = R.string.customize_switch_summary),
+                            onClick = actions.onOpenCustomize
+                        )
+                    }
+
+                    Card(
+                        modifier = Modifier
+                            .padding(top = 12.dp)
+                            .fillMaxWidth(),
+                    ) {
                         GlassDropdownPreference(
                             backdrop = LocalPageBackdrop.current,
                             title = stringResource(id = R.string.settings_ui_mode),

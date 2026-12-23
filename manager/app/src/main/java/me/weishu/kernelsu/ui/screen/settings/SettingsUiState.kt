@@ -85,4 +85,5 @@ data class SettingsScreenActions(
     val onSetEnableBlur: (Boolean) -> Unit = {},
     val onSetEnableFloatingBottomBar: (Boolean) -> Unit = {},
     val onOpenModuleRepo: () -> Unit = {},
+    val onOpenCustomize: () -> Unit = {},
 )

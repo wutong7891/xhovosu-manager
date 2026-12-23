@@ -89,6 +89,9 @@ import me.weishu.kernelsu.ui.screen.about.AboutScreen
 import me.weishu.kernelsu.ui.screen.appprofile.AppProfileScreen
 import me.weishu.kernelsu.ui.screen.colorpalette.ColorPaletteScreen
 import me.weishu.kernelsu.ui.screen.executemoduleaction.ExecuteModuleActionScreen
+import me.weishu.kernelsu.ui.customize.CustomizeScreen
+import me.weishu.kernelsu.ui.customize.RulesScreen
+import me.weishu.kernelsu.ui.customize.TerminalScreen
 import me.weishu.kernelsu.ui.screen.flash.FlashScreen
 import me.weishu.kernelsu.ui.screen.home.HomePager
 import me.weishu.kernelsu.ui.screen.install.InstallScreen
@@ -272,6 +275,9 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             entry<Route.Install>(swipeDismiss = swipeDismiss) { InstallScreen() }
+                            entry<Route.Customize>(swipeDismiss = swipeDismiss) { CustomizeScreen() }
+                            entry<Route.XhovoRules>(swipeDismiss = swipeDismiss) { RulesScreen() }
+                            entry<Route.XhovoTerminal>(swipeDismiss = swipeDismiss) { TerminalScreen() }
                             entry<Route.Flash>(swipeDismiss = if (flashBackEnabled) swipeDismiss else NavSwipeDirection.None) { key ->
                                 FlashScreen(
                                     key.flashIt,

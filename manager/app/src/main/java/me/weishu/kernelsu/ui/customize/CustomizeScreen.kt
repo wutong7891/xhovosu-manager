@@ -13,21 +13,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,10 +39,15 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.weishu.kernelsu.R
+import me.weishu.kernelsu.ui.component.material.ExpressiveScaffold
+import me.weishu.kernelsu.ui.component.material.TonalCard
+import me.weishu.kernelsu.ui.component.material.TopBarBackButton
+import me.weishu.kernelsu.ui.component.material.expressiveTopAppBarColors
 import me.weishu.kernelsu.ui.navigation3.LocalNavigator
 import me.weishu.kernelsu.ui.navigation3.Route
 
@@ -193,29 +194,32 @@ fun CustomizeScreen() {
         }
     }
 
-    Scaffold(
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+
+    ExpressiveScaffold(
         topBar = {
-            TopAppBar(
+            LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.customize_title)) },
                 navigationIcon = {
-                    IconButton(onClick = { navigator.pop() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-                    }
-                }
+                    TopBarBackButton(onClick = { navigator.pop() })
+                },
+                colors = expressiveTopAppBarColors(),
+                scrollBehavior = scrollBehavior,
             )
-        }
+        },
     ) { padding ->
         Column(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
 
             // ── 管理器隐身（无痛独家） ──────────────────────────
-            Card(Modifier.fillMaxWidth()) {
+            TonalCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("管理器隐身", style = MaterialTheme.typography.titleMedium)
                     Text(
@@ -365,7 +369,7 @@ fun CustomizeScreen() {
                 }
             }
 
-            Card(Modifier.fillMaxWidth()) {
+            TonalCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         Modifier.fillMaxWidth(),
@@ -416,7 +420,7 @@ fun CustomizeScreen() {
                 }
             }
 
-            Card(Modifier.fillMaxWidth()) {
+            TonalCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.customize_config), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.customize_target_from_rules), style = MaterialTheme.typography.bodySmall)
@@ -456,7 +460,7 @@ fun CustomizeScreen() {
                 }
             }
 
-            Card(Modifier.fillMaxWidth()) {
+            TonalCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(stringResource(R.string.customize_contact), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.customize_contact_summary), style = MaterialTheme.typography.bodySmall)
@@ -512,7 +516,7 @@ fun CustomizeScreen() {
                 }
             }
 
-            Card(Modifier.fillMaxWidth()) {
+            TonalCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(stringResource(R.string.customize_gesture), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.customize_gesture_summary), style = MaterialTheme.typography.bodySmall)
@@ -577,7 +581,7 @@ fun CustomizeScreen() {
                 }
             }
 
-            Card(Modifier.fillMaxWidth()) {
+            TonalCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(stringResource(R.string.customize_apk_state), style = MaterialTheme.typography.titleSmall)
@@ -598,7 +602,7 @@ fun CustomizeScreen() {
                 }
             }
 
-            Card(Modifier.fillMaxWidth()) {
+            TonalCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(R.string.customize_device_code), style = MaterialTheme.typography.titleSmall)
                     Text(
@@ -610,7 +614,7 @@ fun CustomizeScreen() {
                 }
             }
 
-            Card(Modifier.fillMaxWidth()) {
+            TonalCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(stringResource(R.string.customize_output), style = MaterialTheme.typography.titleSmall)
