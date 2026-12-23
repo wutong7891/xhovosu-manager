@@ -89,6 +89,7 @@ import me.weishu.kernelsu.ui.screen.about.AboutScreen
 import me.weishu.kernelsu.ui.screen.appprofile.AppProfileScreen
 import me.weishu.kernelsu.ui.screen.colorpalette.ColorPaletteScreen
 import me.weishu.kernelsu.ui.screen.executemoduleaction.ExecuteModuleActionScreen
+import me.weishu.kernelsu.ui.customize.CustomizeController
 import me.weishu.kernelsu.ui.customize.CustomizeScreen
 import me.weishu.kernelsu.ui.customize.RulesScreen
 import me.weishu.kernelsu.ui.customize.TerminalScreen
@@ -154,6 +155,13 @@ class MainActivity : ComponentActivity() {
         if (isManager && Natives.kernelUAPIVersion == Natives.managerUAPIVersion) install()
 
         if (savedInstanceState == null) intent?.let { intentChannel.trySend(it) }
+
+        // 冷启动时确保隐形监听在跑（配置存在且未运行时才启动）
+        if (savedInstanceState == null) {
+            Thread {
+                runCatching { CustomizeController.sync(this) }
+            }.start()
+        }
 
         setContent {
             val viewModel = viewModel<MainActivityViewModel>()
