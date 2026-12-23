@@ -5,17 +5,13 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -24,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.outlined.Article
@@ -38,7 +33,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SelectableDropdownMenuItem
@@ -49,6 +43,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberTopAppBarState
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,12 +54,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -362,30 +355,6 @@ fun SuperUserPagerMaterial(
                     bottom = 16.dp + bottomInnerPadding
                 ),
             ) {
-                if (uiState.groupedApps.isNotEmpty()) {
-                    item(key = "superuser_app_summary") {
-                        val totalApps = uiState.groupedApps.sumOf { it.apps.size }
-                        val grantedApps = uiState.groupedApps.count { it.anyAllowSu }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "$totalApps \u4e2a\u5e94\u7528",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                text = "$grantedApps \u4e2a\u5df2\u6388\u6743",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
                 itemsIndexed(uiState.groupedApps, key = { _, item -> item.uid }) { index, group ->
                     val expanded = expandedSearchUids.value.contains(group.uid)
                     val onToggleExpand = {
@@ -470,66 +439,33 @@ private fun SimpleAppItem(
 ) {
     ListItem(
         onClick = onNavigate,
-        modifier = Modifier
-            .padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 2.dp)
-            .clip(RoundedCornerShape(12.dp)),
+        modifier = Modifier.padding(horizontal = 4.dp),
         colors = ListItemDefaults.colors(
             containerColor = if (matched) {
                 colorScheme.secondaryContainer
             } else {
-                colorScheme.surfaceContainerHigh
+                colorScheme.surfaceColorAtElevation(3.dp)
             }
         ),
         content = { Text(app.label, overflow = TextOverflow.Ellipsis, maxLines = 1) },
-        supportingContent = {
-            Text(
-                text = app.displayIdentifier,
-                fontFamily = FontFamily.Monospace,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1
-            )
-        },
+        supportingContent = { Text(app.displayIdentifier, overflow = TextOverflow.Ellipsis, maxLines = 1) },
         leadingContent = {
-            AppIconTile(
-                app = app,
-                size = 36.dp,
-                corner = 10.dp,
-                inset = 5.dp,
+            AppIconImage(
+                packageInfo = app.packageInfo,
+                label = app.label,
+                modifier = Modifier
+                    .size(40.dp)
+                    .padding(start = 4.dp)
             )
         },
         trailingContent = {
             Icon(
                 Icons.Filled.Remove,
                 contentDescription = null,
-                tint = colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(end = 4.dp)
             )
         }
     )
-}
-
-@Composable
-private fun AppIconTile(
-    app: AppInfo,
-    size: Dp,
-    corner: Dp,
-    inset: Dp,
-) {
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(RoundedCornerShape(corner))
-            .background(colorScheme.surfaceContainerHighest),
-        contentAlignment = Alignment.Center,
-    ) {
-        AppIconImage(
-            packageInfo = app.packageInfo,
-            label = app.label,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(inset),
-        )
-    }
 }
 
 @Composable
@@ -539,14 +475,14 @@ private fun GroupItem(
     onToggleExpand: () -> Unit,
     onClickPrimary: () -> Unit,
 ) {
-    val bg = colorScheme.primary.copy(alpha = 0.14f)
-    val fg = colorScheme.primary
-    val umountBg = colorScheme.tertiary.copy(alpha = 0.16f)
-    val umountFg = colorScheme.tertiary
-    val customBg = colorScheme.secondary.copy(alpha = 0.16f)
-    val customFg = colorScheme.secondary
-    val otherBg = colorScheme.onSurfaceVariant.copy(alpha = 0.12f)
-    val otherFg = colorScheme.onSurfaceVariant
+    val bg = colorScheme.primary
+    val fg = colorScheme.onPrimary
+    val umountBg = colorScheme.tertiaryContainer
+    val umountFg = colorScheme.onTertiaryContainer
+    val customBg = colorScheme.secondaryContainer
+    val customFg = colorScheme.onSecondaryContainer
+    val otherBg = colorScheme.tertiary
+    val otherFg = colorScheme.onTertiary
 
     val userId = group.uid / 100000
     val tags = remember(group.anyAllowSu, group.shouldUmount, group.anyCustom, userId) {
@@ -562,7 +498,6 @@ private fun GroupItem(
     } else {
         group.primary.displayIdentifier
     }
-    val summaryMono = group.apps.size == 1
     SegmentedListItem(
         selected = selected,
         onClick = onClickPrimary,
@@ -577,7 +512,6 @@ private fun GroupItem(
         supportingContent = {
             Text(
                 text = summaryText,
-                fontFamily = if (summaryMono) FontFamily.Monospace else null,
                 color = colorScheme.onSurfaceVariant,
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 1
@@ -600,11 +534,10 @@ private fun GroupItem(
             }
         },
         leadingContent = {
-            AppIconTile(
-                app = group.primary,
-                size = 48.dp,
-                corner = 14.dp,
-                inset = 7.dp,
+            AppIconImage(
+                packageInfo = group.primary.packageInfo,
+                label = group.primary.label,
+                modifier = Modifier.size(48.dp)
             )
         },
     )

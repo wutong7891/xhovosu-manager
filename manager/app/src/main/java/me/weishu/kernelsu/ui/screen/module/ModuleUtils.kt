@@ -21,8 +21,33 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
+import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.util.module.Shortcut
 import kotlin.math.roundToInt
+
+/**
+ * 模块卡片头像池：从大肥鱼三视图裁出的不同视角/细节，按模块 id 稳定挑选一张，
+ * 避免所有模块共用同一张图。
+ */
+private val moduleIconPool = intArrayOf(
+    R.drawable.fatfish_mod_front,
+    R.drawable.fatfish_mod_side,
+    R.drawable.fatfish_mod_back,
+    R.drawable.fatfish_mod_face,
+    R.drawable.fatfish_mod_apron,
+    R.drawable.fatfish_mod_bow,
+    R.drawable.fatfish_mod_eye,
+    R.drawable.fatfish_mod_ahoge,
+    R.drawable.fatfish_mod_collar,
+    R.drawable.fatfish_mod_shoe,
+    R.drawable.fatfish_mod_sleeve,
+)
+
+fun moduleIconRes(moduleId: String, moduleName: String): Int {
+    val seed = moduleId.hashCode() * 31 + moduleName.hashCode()
+    val index = ((seed % moduleIconPool.size) + moduleIconPool.size) % moduleIconPool.size
+    return moduleIconPool[index]
+}
 
 enum class ShortcutType {
     Action,
