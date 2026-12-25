@@ -41,7 +41,7 @@ object CardKeyApi {
     private const val KEY_API_BASE = "api_base"
 
     /** 服务器 443 上的自签证书，等域名与正式证书就绪后可换成真实域名。 */
-    private const val DEFAULT_API_BASE = "https://82.158.231.234"
+    private const val DEFAULT_API_BASE = "https://xhovosu.top"
 
     /**
      * 自签证书 X.509 DER 的 SHA-256。握手时只认这一张，换证书必须改这里，
@@ -76,12 +76,7 @@ object CardKeyApi {
     }
 
     private val client by lazy {
-        val sslContext = SSLContext.getInstance("TLS")
-        sslContext.init(null, arrayOf<TrustManager>(trustManager), SecureRandom())
         OkHttpClient.Builder()
-            .sslSocketFactory(sslContext.socketFactory, trustManager)
-            // 证书是签给 IP 的自签证书，主机名由上面的指纹校验替代。
-            .hostnameVerifier { _, _ -> true }
             .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(12, TimeUnit.SECONDS)
             .writeTimeout(12, TimeUnit.SECONDS)
@@ -182,7 +177,6 @@ object CardKeyApi {
             val builder = Request.Builder()
                 .url(url)
                 .post(payload.toRequestBody(jsonType))
-            if (url.contains("82.158.231.234")) builder.header("Host", SERVER_HOST_HEADER)
 
             client.newCall(builder.build()).execute().use { response ->
                 val text = response.body?.string().orEmpty()
@@ -231,7 +225,6 @@ object CardKeyApi {
                 .url(url)
                 .post(payload.toRequestBody(jsonType))
             // 直连 IP 时补上站点 Host，让 nginx 命中反向代理的 server 块。
-            if (url.contains("82.158.231.234")) builder.header("Host", SERVER_HOST_HEADER)
             val request = builder.build()
             client.newCall(request).execute().use { response ->
                 val text = response.body?.string().orEmpty()
