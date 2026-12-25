@@ -1,4 +1,4 @@
-name: Build Manager
+﻿name: Build Manager
 
 on:
   workflow_dispatch:
@@ -140,7 +140,7 @@ jobs:
       package_name: ${{ inputs.variant == 'promax' && 'com.ProMax.xhovosu.top' || inputs.variant == 'pro' && 'com.xhovosu.top' || 'com.HxovoSU.yydsHx' }}
       expected_size: ${{ needs.generate-key.outputs.expected_size }}
       expected_hash: ${{ needs.generate-key.outputs.expected_hash }}
-      build_identity: ${{ inputs.variant == 'promax' && 'XianheProMax-KMI-v1' || inputs.variant == 'pro' && 'XianhePro-KMI-v1' || 'Night-KMI-v3' }}
+      build_identity: ${{ (inputs.variant == 'pro' || inputs.variant == 'promax') && 'XianhePro-KMI-v1' || 'Night-KMI-v3' }}
       build_x86: false
     secrets: inherit
 
