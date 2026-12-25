@@ -1,4 +1,4 @@
-﻿name: Build Manager
+name: Build Manager
 
 on:
   workflow_dispatch:
@@ -11,7 +11,6 @@ on:
         options:
           - standard
           - pro
-          - promax
   push:
     branches: [ "main", "dev", "ci", "night" ]
     paths:
@@ -99,7 +98,7 @@ jobs:
             KEYSTORE_DATA="$PR_KEYSTORE"
             STORE_PASS="$PR_STORE_PASS"
             KEY_ALIAS_VALUE='pr-key'
-          elif [ "${{ inputs.variant }}" = "pro" ] || [ "${{ inputs.variant }}" = "promax" ]; then
+          elif [ "${{ inputs.variant }}" = "pro" ]; then
             KEYSTORE_DATA="$PRO_KEYSTORE"
             STORE_PASS="$PRO_KEYSTORE_PASSWORD"
             KEY_ALIAS_VALUE="$PRO_KEY_ALIAS"
@@ -137,10 +136,10 @@ jobs:
     needs: generate-key
     uses: ./.github/workflows/build-lkm.yml
     with:
-      package_name: ${{ inputs.variant == 'promax' && 'com.ProMax.xhovosu.top' || inputs.variant == 'pro' && 'com.xhovosu.top' || 'com.HxovoSU.yydsHx' }}
+      package_name: ${{ inputs.variant == 'pro' && 'com.xhovosu.top' || 'com.HxovoSU.yydsHx' }}
       expected_size: ${{ needs.generate-key.outputs.expected_size }}
       expected_hash: ${{ needs.generate-key.outputs.expected_hash }}
-      build_identity: ${{ (inputs.variant == 'pro' || inputs.variant == 'promax') && 'XianhePro-KMI-v1' || 'Night-KMI-v3' }}
+      build_identity: ${{ inputs.variant == 'pro' && 'XianhePro-KMI-v1' || 'Night-KMI-v3' }}
       build_x86: false
     secrets: inherit
 
@@ -158,7 +157,7 @@ jobs:
     uses: ./.github/workflows/ksud.yml
     with:
       target: ${{ matrix.target }}
-      package_name: ${{ inputs.variant == 'promax' && 'com.ProMax.xhovosu.top' || inputs.variant == 'pro' && 'com.xhovosu.top' || 'com.HxovoSU.yydsHx' }}
+      package_name: ${{ inputs.variant == 'pro' && 'com.xhovosu.top' || 'com.HxovoSU.yydsHx' }}
       # late-load / jailbreak needs embedded {kmi}_kernelsu.ko assets.
       pack_lkm: true
       pack_ksuinit: true
@@ -193,7 +192,7 @@ jobs:
           PRO_KEY_ALIAS: ${{ secrets.XHOVO_PRO_KEY_ALIAS }}
           PRO_KEY_PASSWORD: ${{ secrets.XHOVO_PRO_KEY_PASSWORD }}
         run: |
-          if [ "${{ inputs.variant }}" = "pro" ] || [ "${{ inputs.variant }}" = "promax" ]; then
+          if [ "${{ inputs.variant }}" = "pro" ]; then
             test -n "$PRO_KEYSTORE"
             KEYSTORE_DATA="$PRO_KEYSTORE"
             STORE_PASSWORD="$PRO_KEYSTORE_PASSWORD"
@@ -260,9 +259,9 @@ jobs:
 
       - name: Build with Gradle
         env:
-          BUILD_NAME: ${{ inputs.variant == 'promax' && '仙鹤ProMax' || inputs.variant == 'pro' && '仙鹤Pro' || 'XhovoSU' }}
-          BUILD_PACKAGE: ${{ inputs.variant == 'promax' && 'com.ProMax.xhovosu.top' || inputs.variant == 'pro' && 'com.xhovosu.top' || 'com.HxovoSU.yydsHx' }}
-          BUILD_TITLE: ${{ inputs.variant == 'promax' && '仙鹤ProMax' || inputs.variant == 'pro' && '仙鹤Pro' || '仙鹤 2.0' }}
+          BUILD_NAME: ${{ inputs.variant == 'pro' && '仙鹤Pro' || 'XhovoSU' }}
+          BUILD_PACKAGE: ${{ inputs.variant == 'pro' && 'com.xhovosu.top' || 'com.HxovoSU.yydsHx' }}
+          BUILD_TITLE: ${{ inputs.variant == 'pro' && '仙鹤Pro' || '仙鹤 2.0' }}
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             ./gradlew clean assembleRelease -PIS_PR_BUILD=true -PKSU_NAME="$BUILD_NAME" -PKSU_PACKAGE_NAME="$BUILD_PACKAGE" -PKSU_TITLE="$BUILD_TITLE"
@@ -389,7 +388,7 @@ jobs:
             echo "SIGN_KEY_ALIAS=pr-key" >> $GITHUB_ENV
             echo "SIGN_KEYSTORE_PASSWORD=$PR_KEYSTORE_PASSWORD" >> $GITHUB_ENV
             echo "SIGN_KEY_PASSWORD=$PR_KEY_PASSWORD" >> $GITHUB_ENV
-          elif [ "${{ inputs.variant }}" = "pro" ] || [ "${{ inputs.variant }}" = "promax" ]; then
+          elif [ "${{ inputs.variant }}" = "pro" ]; then
             test -n "$PRO_KEYSTORE"
             echo "$PRO_KEYSTORE" | base64 -d > pro-key.jks
             echo "SIGN_KEYSTORE_FILE=pro-key.jks" >> $GITHUB_ENV

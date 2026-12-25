@@ -28,17 +28,7 @@ static inline uid_t ksu_get_manager_appid()
     return 0;
 }
 
-static inline uid_t ksu_get_manager_appid_alt()
-{
-    return 0;
-}
-
 static inline void ksu_set_manager_appid(uid_t appid)
-{
-    (void)appid;
-}
-
-static inline void ksu_set_manager_appid_alt(uid_t appid)
 {
     (void)appid;
 }
@@ -48,7 +38,6 @@ static inline void ksu_invalidate_manager_uid()
 }
 #else
 extern uid_t ksu_manager_appid; // DO NOT DIRECT USE
-extern uid_t ksu_manager_appid_alt; // second manager (Pro/ProMax coexistence)
 
 static inline bool ksu_is_manager_appid_valid()
 {
@@ -57,16 +46,12 @@ static inline bool ksu_is_manager_appid_valid()
 
 static inline bool is_manager()
 {
-    uid_t uid = current_uid().val % KSU_PER_USER_RANGE;
-    return unlikely(READ_ONCE(ksu_manager_appid) == uid ||
-                    READ_ONCE(ksu_manager_appid_alt) == uid);
+    return unlikely(READ_ONCE(ksu_manager_appid) == current_uid().val % KSU_PER_USER_RANGE);
 }
 
 static inline bool is_uid_manager(uid_t uid)
 {
-    uid_t u = uid % KSU_PER_USER_RANGE;
-    return unlikely(READ_ONCE(ksu_manager_appid) == u ||
-                    READ_ONCE(ksu_manager_appid_alt) == u);
+    return unlikely(READ_ONCE(ksu_manager_appid) == uid % KSU_PER_USER_RANGE);
 }
 
 static inline uid_t ksu_get_manager_appid()
@@ -74,18 +59,11 @@ static inline uid_t ksu_get_manager_appid()
     return READ_ONCE(ksu_manager_appid);
 }
 
-static inline uid_t ksu_get_manager_appid_alt()
-{
-    return READ_ONCE(ksu_manager_appid_alt);
-}
-
 void ksu_set_manager_appid(uid_t appid);
-void ksu_set_manager_appid_alt(uid_t appid);
 
 static inline void ksu_invalidate_manager_uid()
 {
     ksu_set_manager_appid(KSU_INVALID_APPID);
-    ksu_set_manager_appid_alt(KSU_INVALID_APPID);
 }
 #endif
 
