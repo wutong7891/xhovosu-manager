@@ -125,6 +125,16 @@ object CardKeyApi {
         digest.joinToString("") { "%02x".format(it.toInt() and 0xFF) }
     }
 
+    /** 当前构建对应的卡密版本：standard=仙鹤2.0，pro=仙鹤Pro，promax=仙鹤ProMax。 */
+    fun editionName(): String {
+        val pkg = ksuApp.packageName
+        return when {
+            pkg == "com.ProMax.xhovosu.top" -> "promax"
+            pkg == "com.xhovosu.top" -> "pro"
+            else -> "standard"
+        }
+    }
+
     fun apiBase(context: Context = ksuApp): String = context
         .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         .getString(KEY_API_BASE, DEFAULT_API_BASE)
@@ -218,6 +228,7 @@ object CardKeyApi {
             .put("code", code)
             .put("deviceId", deviceFingerprint)
             .put("ver", BuildConfig.VERSION_CODE)
+            .put("edition", editionName())
             .toString()
 
         return runCatching {
