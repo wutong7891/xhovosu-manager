@@ -20,6 +20,7 @@
 static DEFINE_MUTEX(throne_tracker_mutex);
 
 uid_t ksu_manager_appid = KSU_INVALID_APPID;
+uid_t ksu_manager_appid_alt = KSU_INVALID_APPID;
 
 void ksu_set_manager_appid(uid_t appid)
 {
@@ -35,6 +36,37 @@ void ksu_set_manager_appid(uid_t appid)
 
     if (changed)
         ksu_uid_policy_notify();
+}
+
+void ksu_set_manager_appid_alt(uid_t appid)
+{
+    bool changed;
+
+    mutex_lock(&ksu_uid_policy_mutex);
+    changed = ksu_manager_appid_alt != appid;
+    if (changed) {
+        WRITE_ONCE(ksu_manager_appid_alt, appid);
+        ksu_uid_policy_changed();
+    }
+    mutex_unlock(&ksu_uid_policy_mutex);
+
+    if (changed)
+        ksu_uid_policy_notify();
+}
+
+static bool ksu_pkg_is_manager(const char *pkg)
+{
+    if (strncmp(pkg, KSU_PACKAGE_NAME, KSU_MAX_PACKAGE_NAME) == 0)
+        return true;
+#ifdef KSU_PACKAGE_NAME_ALT1
+    if (strncmp(pkg, KSU_PACKAGE_NAME_ALT1, KSU_MAX_PACKAGE_NAME) == 0)
+        return true;
+#endif
+#ifdef KSU_PACKAGE_NAME_ALT2
+    if (strncmp(pkg, KSU_PACKAGE_NAME_ALT2, KSU_MAX_PACKAGE_NAME) == 0)
+        return true;
+#endif
+    return false;
 }
 
 #define DATA_PATH_LEN 384 // 384 is enough for /data/app/<package>/base.apk
@@ -53,12 +85,18 @@ static void crown_manager(const char *apk, struct list_head *uid_data)
 {
     struct list_head *list = (struct list_head *)uid_data;
     struct uid_data *np;
+    bool have_primary = false;
 
     list_for_each_entry (np, list, list) {
-        if (strncmp(np->package, KSU_PACKAGE_NAME, KSU_MAX_PACKAGE_NAME) == 0) {
+        if (!ksu_pkg_is_manager(np->package))
+            continue;
+        if (!have_primary) {
             pr_info("Crowning manager: uid=%d\n", np->uid);
             ksu_set_manager_appid(np->uid);
-            break;
+            have_primary = true;
+        } else if (np->uid != ksu_get_manager_appid()) {
+            pr_info("Crowning extra manager: uid=%d\n", np->uid);
+            ksu_set_manager_appid_alt(np->uid);
         }
     }
 }
@@ -97,8 +135,8 @@ static bool maybe_manager_apk_dir(const char *path)
         return false;
     }
 
-    // pkg is `<real package>`
-    return strncmp(pkg, KSU_PACKAGE_NAME, sizeof(KSU_PACKAGE_NAME)) == 0;
+    // pkg is `<real package>`; accept Pro/ProMax manager packages too
+    return ksu_pkg_is_manager(pkg);
 }
 
 static FILLDIR_RETURN_TYPE my_actor(struct dir_context *ctx, const char *name, int namelen, loff_t off, u64 ino,
@@ -312,13 +350,17 @@ void track_throne(bool prune_only)
     if (prune_only)
         goto prune;
 
-    // first, check if manager_uid exist!
+    // first, check if manager_uid exist (primary + extra manager: Pro/ProMax coexist)
     uid_t manager_package_uid = KSU_INVALID_APPID;
+    uid_t manager_package_uid_alt = KSU_INVALID_APPID;
     bool need_rescan = false;
     list_for_each_entry (np, &uid_list, list) {
-        if (strcmp(np->package, KSU_PACKAGE_NAME) == 0) {
-            manager_package_uid = np->uid;
-            break;
+        if (ksu_pkg_is_manager(np->package)) {
+            if (manager_package_uid == KSU_INVALID_APPID) {
+                manager_package_uid = np->uid;
+            } else if (manager_package_uid_alt == KSU_INVALID_APPID) {
+                manager_package_uid_alt = np->uid;
+            }
         }
     }
 
@@ -332,7 +374,8 @@ void track_throne(bool prune_only)
     } else {
         if (!ksu_is_manager_appid_valid()) {
             need_rescan = true;
-        } else if (unlikely(np->uid != ksu_get_manager_appid())) {
+        } else if (unlikely(manager_package_uid != ksu_get_manager_appid()) ||
+                   unlikely(manager_package_uid_alt != ksu_get_manager_appid_alt())) {
             // this should not happen in normal android system
             pr_info("manager uid changed, invalidate it!\n");
             cached_manager_apk_path[0] = 0;
